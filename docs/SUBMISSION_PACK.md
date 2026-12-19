@@ -1,0 +1,83 @@
+# SameRows Submission Pack (draft, update NetUID and video before submitting)
+
+## Name
+SameRows
+
+## One line
+Same rows. Less work. Break it if you can.
+
+## Track
+Track 1: Build a Subnet
+
+## Short description
+SameRows is a Bittensor subnet where Blue miners rewrite slow analytical
+SQL to reduce deterministic logical work while returning exactly the same
+rows, and Red miners earn bounties by breaking those rewrites with tiny
+counterexample databases. Only rewrites nobody can break earn. A broken
+Blue loses more than the Red who broke it earns, so attacking your own
+rewrite loses money.
+
+## Links
+- GitHub: https://github.com/alexowoade/samerows
+- Demo video: TO ADD
+- Testnet NetUID: TO ADD (never submit claiming one we do not have)
+
+## What is built
+- Allowlist SQL sandbox: only validator-owned tables and approved
+  deterministic functions, exact typed row comparison, disposable
+  timeout worker, pinned DuckDB logical-work scoring.
+- Blue/Red scoring with commit-reveal design, canonical AST dedup,
+  one earning hotkey per coldkey, reward debt ledger.
+- FastAPI miner and validator neurons, seeded hidden-database generator.
+- 19 adversarial tests passing, Assay 7/7 scenarios held.
+- Benchmark: 31.6%, 95.1% and 1.0% logical-work reduction across three
+  structural rewrite tasks, all reported including the weak one.
+
+## Differentiation
+PlanRace competes on structured index plans for validator-owned SQL.
+SameRows competes on the query text itself and adds a paid Red market
+whose income comes from falsifying rewrites. No index suggestions, no
+DDL from miners.
+
+## Honest limits
+Equivalence is adversarially tested on hidden databases and defended by
+the Red market. It is not a formal proof for general SQL. DuckDB logical
+work is a cost proxy; warehouse dialect transfer needs per-dialect
+validation before production use.
+
+## Disclosure
+Built during the 2026 Bittensor Global Hackathon with AI assistance.
+Assay is a third-party testing tool used as a CI gate.
+
+## Demo video script (3 minutes, story first)
+0:00 Problem: AI and ORM tools write SQL that works and quietly burns
+warehouse credits. Nobody checks whether the cheaper query still returns
+the same rows.
+0:25 SameRows: Blue miners rewrite the query. Red miners get paid to
+break the rewrite. Only rewrites nobody can break earn.
+0:50 Live round: original correlated query, logical work 23402. Good
+rewrite, same rows, work 16000. Echo earns zero. random() is rejected
+before execution.
+1:35 The break: a buggy inner-join rewrite passes the hidden database.
+Red submits one customer with no orders. Rows differ. Blue is slashed,
+Red earns the bounty, and Blue plus Red together lose money, so
+self-attack does not pay.
+2:20 Proof: 19 tests, Assay 7 of 7, determinism check identical across
+five runs, benchmark numbers including the weak 1.0% task.
+2:45 Close: same rows, less work, break it if you can. Repo and testnet
+NetUID on screen. Try the demo round yourself from the README.
+
+## HackQuest form fields (300 character limit each, verified 19 Dec 2026)
+
+No Save Draft button exists. Checkpoints are separate Typeform submissions.
+Checkpoint 2 Typeform: https://xsxo494365r.typeform.com/to/tUCKuQgw
+ends 22 Dec 2026 16:59 WAT. Final form requires: name, project name,
+Telegram (@alexowoade), email, GitHub link, track, description,
+project URL, wallet address, demo video link. Testnet NetUID optional
+on the form, required by Track 1 rules.
+
+Project Description (under 300 chars):
+Blue miners rewrite slow SQL for less deterministic logical work with exactly the same rows. Red miners earn bounties breaking rewrites with tiny counterexample databases. Only rewrites nobody can break earn; self-attack loses money.
+
+Anything else (under 300 chars):
+19 tests passing, Assay 7/7 held. Benchmark logical-work cuts: 31.6%, 95.1%, 1.0% across three tasks, all reported. Equivalence is adversarially tested plus Red-defended, not claimed as formal proof. Built with AI assistance.

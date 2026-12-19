@@ -1,0 +1,7 @@
+duckdb==2.0.1
+sqlglot==30.41.0
+pytest==9.2.0
+assay-bittensor==0.9.52
+fastapi==0.168.3
+httpx==0.29.0
+uvicorn==0.58.0
