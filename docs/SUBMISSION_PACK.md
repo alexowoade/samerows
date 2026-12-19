@@ -44,7 +44,7 @@ rewrite loses money.
   from post-commit block hash, persistent ledger, dual-mechanism
   weights, hash-chained signed receipts; btauth/1 sr25519 request
   auth; read-only smoke test and dry-run live-round scripts.
-- 104 tests passing (103 + 1 sr25519 test skipping without chain extra),
+- 107 tests passing (106 + 1 sr25519 test skipping without chain extra),
   including Hypothesis properties; Assay naive 2/7 vs hardened 7/7
   (docs/ASSAY_REPORT.md); multi-round 12-line simulation;
   zero-PII gateway + GitHub PR Action; dialect hazard checker;

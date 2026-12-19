@@ -6,6 +6,17 @@
   rows_scanned, Layer 3 metric) is a deterministic proxy for warehouse
   cost, not a Snowflake/BigQuery billing meter.
   Dialect transfer needs per-dialect validation before production use.
+  requirements.txt pins duckdb==2.0.1 for CI, but that wheel dies
+  with Illegal instruction on the operator PC's CPU (19 Dec 2026);
+  duckdb==1.4.1 runs there as a local fallback. The worker reads
+  both profile shapes (1.4 operator_cardinality /
+  operator_rows_scanned under a root node, 2.0 intermediate_rows /
+  rows_scanned under "operator"). The keys are equivalent, but
+  optimizer plan shapes differ between versions, so absolute work
+  can differ: demo original query is 33001 under 1.4.1 vs 26735
+  under 2.0.1, good rewrite 16000 under both (19 Dec 2026).
+  Validators must pin one DuckDB version per round; mixing
+  versions in one round would break score agreement.
 - The rule-based reference miner covers eight narrow transform
   families with self-verifying search, and the Red synthesizer covers
   the classic bug classes (orphan, NULL, fan-out, boundary). Window

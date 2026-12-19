@@ -27,6 +27,81 @@ def test_logical_work_charges_scan_input():
     assert logical_work(profile) == 100000
 
 
+def _duckdb_14_node(op_type, cardinality, scanned=0, children=(),
+                    estimated=None):
+    """One node in the verified DuckDB 1.4.1 EXPLAIN ANALYZE JSON shape."""
+    extra = {}
+    if estimated is not None:
+        extra["Estimated Cardinality"] = str(estimated)
+    return {
+        "operator_name": op_type, "operator_type": op_type,
+        "operator_cardinality": cardinality,
+        "operator_rows_scanned": scanned,
+        "cumulative_cardinality": 0, "cumulative_rows_scanned": 0,
+        "extra_info": extra, "children": list(children),
+    }
+
+
+def test_logical_work_duckdb_14_profile():
+    # 1.4 shape: no top-level "operator" list, root wrapper carries
+    # children, counts are operator_cardinality/operator_rows_scanned.
+    # Mirrors a real 1.4.1 profile captured 19 Dec 2026.
+    profile = {"children": [_duckdb_14_node("EXPLAIN_ANALYZE", 0, children=[
+        _duckdb_14_node("PROJECTION", 5, estimated=5, children=[
+            _duckdb_14_node("HASH_GROUP_BY", 5, estimated=5, children=[
+                _duckdb_14_node("HASH_JOIN", 1000, estimated=1010, children=[
+                    _duckdb_14_node("TABLE_SCAN", 1, scanned=100000,
+                                    estimated=100000),
+                    _duckdb_14_node("TABLE_SCAN", 100, scanned=100,
+                                    estimated=100),
+                ]),
+            ]),
+        ]),
+    ])], "extra_info": {}}
+    # 5 + 5 + 1000 + max(1, 100000) + max(100, 100); estimates ignored.
+    assert logical_work(profile) == 101110
+
+
+def test_logical_work_14_and_20_shapes_agree():
+    # Same tree in both shapes must charge identically, so the 1.4.1
+    # PC fallback does not move the metric vs pinned 2.0.1.
+    profile_20 = {"operator": [{
+        "type": "RESULT_COLLECTOR", "intermediate_rows": 0, "children": [{
+            "type": "EXPLAIN_ANALYZE", "intermediate_rows": 0, "children": [{
+                "type": "PROJECTION", "intermediate_rows": 5,
+                "extra_info": {"Estimated Cardinality": "5"}, "children": [{
+                    "type": "TABLE_SCAN", "intermediate_rows": 1,
+                    "rows_scanned": 100000,
+                    "extra_info": {"Estimated Cardinality": "100000"},
+                    "children": []}]}]}]}]}
+    profile_14 = {"children": [_duckdb_14_node("EXPLAIN_ANALYZE", 0, children=[
+        _duckdb_14_node("PROJECTION", 5, estimated=5, children=[
+            _duckdb_14_node("TABLE_SCAN", 1, scanned=100000,
+                            estimated=100000)])])], "extra_info": {}}
+    assert logical_work(profile_20) == logical_work(profile_14) == 100005
+
+
+def test_logical_work_fallback_keys_and_extra_info():
+    # Generic cardinality/rows keys, then extra_info only as last resort.
+    assert logical_work({"operator": [
+        {"type": "FILTER", "cardinality": 42, "children": []}]}) == 42
+    assert logical_work({"operator": [
+        {"type": "FILTER", "rows": 7, "children": []}]}) == 7
+    assert logical_work({"operator": [{
+        "type": "FILTER", "children": [],
+        "extra_info": {"Cardinality": "1,234"}}]}) == 1234
+    assert logical_work({"operator": [{
+        "type": "FILTER", "children": [],
+        "extra_info": "Table: orders\nCardinality: 99"}]}) == 99
+    # Measured keys always outrank the extra_info estimate.
+    assert logical_work({"operator": [{
+        "type": "PROJECTION", "intermediate_rows": 5, "children": [],
+        "extra_info": {"Estimated Cardinality": "999999"}}]}) == 5
+    # Empty / malformed profiles charge zero, never raise.
+    assert logical_work({}) == 0
+    assert logical_work({"operator": []}) == 0
+
+
 # --- Layer 3: sandbox ----------------------------------------------------
 
 def test_limit_without_order_rejected_at_any_depth():

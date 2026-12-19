@@ -52,6 +52,74 @@ def encode(value):
     return [type(value).__name__, str(value)]
 
 
+def _as_count(value) -> int | None:
+    """Numeric profile value as int, or None when absent/unusable.
+
+    Booleans are rejected (bool is an int subclass); strings of digits
+    with thousands separators are accepted for extra_info values.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value)
+    if isinstance(value, str):
+        cleaned = value.strip().replace(",", "")
+        if cleaned.isdigit():
+            return int(cleaned)
+    return None
+
+
+def _extra_info_cardinality(node: dict) -> int:
+    """Last-resort cardinality from extra_info, 0 when unavailable.
+
+    Only consulted when a node carries no measured row count at all,
+    so DuckDB 2.0.1 numbers (intermediate_rows present) never change
+    and an estimate never outranks a measurement. extra_info is a
+    dict in 1.4/2.0 JSON profiles ({"Estimated Cardinality": "5"});
+    older/text shapes carry "Cardinality: 5" lines.
+    """
+    extra = node.get("extra_info")
+    if isinstance(extra, dict):
+        for key in ("Cardinality", "Estimated Cardinality"):
+            count = _as_count(extra.get(key))
+            if count is not None:
+                return count
+    elif isinstance(extra, str):
+        match = re.search(r"(?m)^\s*(?:Estimated\s+)?Cardinality\s*:\s*([\d,]+)",
+                          extra)
+        if match:
+            return _as_count(match.group(1)) or 0
+    return 0
+
+
+def _node_work(node: dict) -> int:
+    """Measured work for one operator node across DuckDB versions.
+
+    Output rows, first measured key present wins: intermediate_rows
+    (2.0), operator_cardinality (1.4), then generic cardinality/rows.
+    Scan input charges max(rows_scanned, operator_rows_scanned) so a
+    scan filtering a million rows to one is not falsely cheap
+    (Layer 3 metric). Node charge is max(output, scanned); the two
+    are never summed, and cumulative_* rollups are never read (they
+    would double-count children). extra_info cardinality is only a
+    fallback when no measured key exists on the node.
+    """
+    output = None
+    for key in ("intermediate_rows", "operator_cardinality",
+                "cardinality", "rows"):
+        output = _as_count(node.get(key))
+        if output is not None:
+            break
+    scanned = None
+    for key in ("rows_scanned", "operator_rows_scanned"):
+        value = _as_count(node.get(key))
+        if value is not None:
+            scanned = value if scanned is None else max(scanned, value)
+    if output is None and scanned is None:
+        return _extra_info_cardinality(node)
+    return max(output or 0, scanned or 0)
+
+
 def logical_work(profile: dict) -> int:
     """Sum operator work over the tree, collectors excluded.
 
@@ -64,23 +132,41 @@ def logical_work(profile: dict) -> int:
     scan input is charged once and downstream operators still count
     their own intermediate rows. Benchmark numbers changed with this
     metric and are reported as measured, not carried over.
+
+    DuckDB 1.4 fallback (19 Dec 2026): the 2.0.1 wheel dies with
+    Illegal instruction on the operator PC's CPU, while 1.4.1 runs.
+    Its profile has no top-level "operator" list (the root node
+    itself carries children), names the type operator_type, and
+    reports operator_cardinality / operator_rows_scanned instead of
+    intermediate_rows / rows_scanned (key-for-key equivalent on a
+    simple join profile). Optimizer plan shapes still differ between
+    versions, so absolute work can differ: demo original is 33001
+    under 1.4.1 vs 26735 under 2.0.1, good rewrite 16000 under both.
+    Validators must pin one DuckDB version per round.
+    requirements.txt still pins duckdb==2.0.1 for CI; 1.4.1 is a
+    local-PC fallback.
     """
+    if isinstance(profile, list):
+        stack = list(profile)
+    elif isinstance(profile, dict) and isinstance(profile.get("operator"), list):
+        stack = list(profile["operator"])
+    elif isinstance(profile, dict):
+        # 1.4 shape: root node (unnamed wrapper) with children.
+        stack = [profile]
+    else:
+        return 0
     total = 0
-    stack = list(profile.get("operator", []))
     while stack:
         node = stack.pop()
-        if node.get("type") not in SKIP_OPERATORS:
-            scanned = 0
-            # No cardinality field exists in DuckDB 2.0.1 profiles
-            # (audited: only rows_scanned / row_groups_scanned); the
-            # Estimated Cardinality in extra_info is an estimate, not
-            # measured work, so it is deliberately not charged.
-            for key in ("rows_scanned", "operator_rows_scanned"):
-                value = node.get(key)
-                if isinstance(value, (int, float)) and value:
-                    scanned = max(scanned, int(value))
-            total += max(int(node.get("intermediate_rows", 0) or 0), scanned)
-        stack.extend(node.get("children", []))
+        if not isinstance(node, dict):
+            continue
+        op_type = str(node.get("type") or node.get("operator_type")
+                      or node.get("name") or "").strip().upper()
+        if op_type not in SKIP_OPERATORS:
+            total += _node_work(node)
+        children = node.get("children")
+        if isinstance(children, list):
+            stack.extend(children)
     return total
 
 
