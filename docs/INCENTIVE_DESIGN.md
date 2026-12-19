@@ -68,7 +68,9 @@ breaking it was profitable and nobody could.
 ## Determinism
 
 Pinned DuckDB and sqlglot versions, `threads=1`, external access disabled,
-logical work counted as operator intermediate rows, never wall-clock time.
+logical work counted as max(operator intermediate rows, scan input
+rows_scanned) per operator, never wall-clock time, so a full-table
+scan filtering to one row is charged for the scan.
 Every candidate runs in a disposable worker with a hard timeout and row
 cap. Same input, same score, on every validator.
 

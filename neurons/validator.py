@@ -15,13 +15,16 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from neurons.chain import ChainAdapter
+from neurons.chain import ChainAdapter, env_config
 from samerows.ledger import RewardDebtLedger
 from samerows.mechanism import BlueSubmission, RedSubmission, score_round
 
-app = FastAPI(title="SameRows validator", version="0.2.0")
-chain = ChainAdapter(network=os.environ.get("SAMEROWS_NETWORK", "test"),
-                     netuid=int(os.environ.get("SAMEROWS_NETUID", "746")))
+app = FastAPI(title="SameRows validator", version="0.3.0")
+if os.environ.get("SAMEROWS_REQUIRE_AUTH", "").lower() in ("1", "true"):
+    from neurons.auth import add_auth_middleware, sr25519_verifier
+    add_auth_middleware(app, sr25519_verifier)
+_cfg = env_config()
+chain = ChainAdapter.from_env()
 
 
 class BluePayload(BaseModel):
@@ -53,7 +56,8 @@ class RoundPayload(BaseModel):
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "samerows-validator",
-            "chain": "finney_testnet_dry_run", "netuid": chain.netuid}
+            "chain": "finney_testnet", "network": chain.network,
+            "netuid": chain.netuid, "dry_run": _cfg["dry_run"]}
 
 
 @app.post("/round/score")
@@ -77,6 +81,8 @@ def score(payload: RoundPayload) -> dict:
         "red_scores": {str(k): v for k, v in result.red_scores.items()},
         "new_standing_best_work": result.new_standing_best_work,
         "adjusted_scores": {str(k): v for k, v in result.adjusted_scores.items()},
+        "adjusted_blue": {str(k): v for k, v in result.adjusted_blue.items()},
+        "adjusted_red": {str(k): v for k, v in result.adjusted_red.items()},
         "weights": {str(k): v for k, v in result.weights.items()},
         "blue_weights_mechid_0": {str(k): v for k, v in result.blue_weights.items()},
         "red_weights_mechid_1": {str(k): v for k, v in result.red_weights.items()},
@@ -87,16 +93,23 @@ def score(payload: RoundPayload) -> dict:
 class WeightsPayload(BaseModel):
     weights: dict[str, float]
     mechid: int = 0
-    dry_run: bool = True
+    # None means: follow SAMEROWS_DRY_RUN env (default true). Live
+    # submission needs dry_run=false explicitly in the payload AND
+    # SAMEROWS_DRY_RUN=false in the operator environment.
+    dry_run: bool | None = None
 
 
 @app.post("/chain/set-weights")
 def set_weights(payload: WeightsPayload):
     try:
+        dry_run = _cfg["dry_run"] if payload.dry_run is None \
+            else (payload.dry_run or _cfg["dry_run"])
         outcome = chain.set_weights(
             {int(k): v for k, v in payload.weights.items()},
-            mechid=payload.mechid, dry_run=payload.dry_run)
-    except (NotImplementedError, PermissionError) as exc:
-        return JSONResponse(status_code=501, content={"error": str(exc)})
+            mechid=payload.mechid, dry_run=dry_run)
+    except PermissionError as exc:
+        return JSONResponse(status_code=403, content={"error": str(exc)})
+    except ValueError as exc:
+        return JSONResponse(status_code=400, content={"error": str(exc)})
     return {"status": "dry_run" if outcome.get("dry_run") else "submitted",
             "result": {str(k): v for k, v in outcome.items()}}

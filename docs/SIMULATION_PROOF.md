@@ -1,10 +1,24 @@
 # Simulation Proof
 
 Preregistered 20-seed simulation (`scripts/simulate_20_seeds.py`).
-Seeds 1..20 and pass lines were fixed in the script before running;
-the v1 failure (0/20, validator caught the buggy rewrite before Red
-could) is documented in the script docstring and git history, and v2
-kept the same pass lines on full-coverage hidden databases.
+Seeds 1..20 and all pass lines are fixed in the script and in its
+locked `CONFIG` dict; the script prints the sha256 of that config
+(sorted-keys JSON) on every run, so a quoted result cannot quietly
+be a different setup.
+
+History: v1 used the edge-case generator, whose database 1 always
+contains a customer with no orders; the validator caught the buggy
+inner-join rewrite before Red could, so 0/20 seeds passed (the
+validator working, but the Red market unexercised; the v1 failure
+stays in git history). v2 kept the same six base pass lines on
+full-coverage hidden databases and passed 20/20. v3 (Layer 6, this
+run) keeps round 1 and its six pass lines unchanged, then adds two
+further rounds per seed, threading one `RewardDebtLedger` through
+all three rounds. Rounds 2-3 use one compact seeded full-coverage
+database (60 customers, 1500 orders, range-generated inserts)
+because round 1's three many-INSERT databases dominate the runtime;
+every customer still has orders, so the buggy rewrite still passes
+Blue validation and only Red's empty-side counterexample breaks it.
 
 ## Locked config
 
@@ -14,6 +28,12 @@ kept the same pass lines on full-coverage hidden databases.
   "burn_in_clean_rounds": 5,
   "burn_in_epochs": 10,
   "burn_in_floor": 0.1,
+  "compact_customers": 60,
+  "compact_orders": 1500,
+  "mechanism_split": [
+    0.5,
+    0.5
+  ],
   "min_saving_floor": 0.05,
   "pass_lines": [
     "good_earns",
@@ -21,9 +41,19 @@ kept the same pass lines on full-coverage hidden databases.
     "random_rejected",
     "buggy_slashed",
     "red_paid",
-    "self_attack_negative"
+    "self_attack_negative",
+    "debt_rotation_carryover",
+    "clone_duplicate_zero",
+    "sybil_coldkey_cap",
+    "dummy_red_isolation",
+    "crowded_self_attack_negative",
+    "burn_in_bounty_capped"
   ],
-  "script_sha256": "26d355cfb7800db826362a1427930a17d877a94384a6af76f705a5679084f1a7",
+  "rounds": [
+    "round1_base_full_coverage_3db",
+    "round2_debt_clone_dummy_compact_1db",
+    "round3_crowded_burn_in_compact_1db"
+  ],
   "seeds": [
     1,
     2,
@@ -50,34 +80,52 @@ kept the same pass lines on full-coverage hidden databases.
 }
 ```
 
-Config hash (sha256 of the JSON above, sorted keys): `671edb35f7bc9802191affb06b1afa5591cea38c097b7626394b95f53b6ca519`
+Config hash (sha256 of the config JSON above, sorted keys):
+`3a48d7c86da7c9aa942301f3fd6ef2e8b30ec7b03bbf6f6e6f29b614da324c8e`
 
-## Result, 19 Dec 2026, Layers 3+4 code
+## Multi-round checks
 
-Exit 0. Every seed passed every pass line: good rewrite earns, echo
-earns exactly 0, random() rejected, buggy Blue slashed below 0, Red
-bounty above 0, self-attack net (Blue + Red) below 0.
+| Round | Pass line | What must hold, every seed |
+|---|---|---|
+| 1 (base, 3 hidden DBs) | `good_earns` | GOOD rewrite valid and earns > 0 |
+| 1 | `echo_zero` | Echo of the original earns exactly 0 |
+| 1 | `random_rejected` | `random()` rewrite rejected, earns 0 |
+| 1 | `buggy_slashed` | Buggy Blue broken by Red, Blue score < 0 |
+| 1 | `red_paid` | Red bounty > 0 |
+| 1 | `self_attack_negative` | Blue + Red net < 0 |
+| 2 (compact DB) | `debt_rotation_carryover` | Round-1 slash debt on the attacker's coldkey offsets a rotated hotkey's (new UID, same coldkey) GOOD earning by exactly the debt; hotkey rotation does not whitewash debt |
+| 2 | `clone_duplicate_zero` | Exact copy and alias-renamed copy of GOOD both earn 0 (`duplicate_canonical_hash`) |
+| 2 | `sybil_coldkey_cap` | A distinct rewrite from a second hotkey on the earning coldkey earns 0 (`coldkey_cap_one_earning_hotkey`): the Sybil/copycat farm gets one earner per coldkey |
+| 2 | `dummy_red_isolation` | An earning Blue filing a dummy Red leaks nothing to mechid 1: adjusted Red 0, Red weights `{0: 1.0}` (all burn) |
+| 3 (compact DB) | `crowded_self_attack_negative` | Four distinct GOOD / transform-variant rewrites plus the buggy target push total Blue provisional S_B > 1; the self-attacker's net emission at a 50/50 mechanism split (half the crowding-scaled bounty `0.4R/max(1,S_B)` against half the slash share `0.5R/max(1,S_B)`) is < 0, and its adjusted Red is 0 because the bounty only repays slash debt |
+| 3 | `burn_in_bounty_capped` | Disposable age-0 coldkey filing a distinct buggy variant: burn-in multiplier 0.1, provisional <= 0.05, slashed, and the Red bounty against it is > 0 but <= 0.04 |
+
+## Result, 19 Dec 2026, Layer 6 code
+
+Exit 0, 20/20 seeds passed all 12 pass lines. Real output:
 
 ```text
-1 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-2 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-3 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-4 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-5 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-6 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-7 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-8 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-9 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-10 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-11 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-12 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-13 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-14 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-15 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-16 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-17 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-18 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-19 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
-20 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True}
+config_hash 3a48d7c86da7c9aa942301f3fd6ef2e8b30ec7b03bbf6f6e6f29b614da324c8e
+config {"bounty_factor": 0.4, "burn_in_clean_rounds": 5, "burn_in_epochs": 10, "burn_in_floor": 0.1, "compact_customers": 60, "compact_orders": 1500, "mechanism_split": [0.5, 0.5], "min_saving_floor": 0.05, "pass_lines": ["good_earns", "echo_zero", "random_rejected", "buggy_slashed", "red_paid", "self_attack_negative", "debt_rotation_carryover", "clone_duplicate_zero", "sybil_coldkey_cap", "dummy_red_isolation", "crowded_self_attack_negative", "burn_in_bounty_capped"], "rounds": ["round1_base_full_coverage_3db", "round2_debt_clone_dummy_compact_1db", "round3_crowded_burn_in_compact_1db"], "seeds": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], "slash_factor": 0.5}
+1 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+2 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+3 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+4 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+5 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+6 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+7 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+8 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+9 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+10 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+11 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+12 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+13 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+14 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+15 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+16 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+17 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+18 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+19 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
+20 PASS {'good_earns': True, 'echo_zero': True, 'random_rejected': True, 'buggy_slashed': True, 'red_paid': True, 'self_attack_negative': True, 'debt_rotation_carryover': True, 'clone_duplicate_zero': True, 'sybil_coldkey_cap': True, 'dummy_red_isolation': True, 'crowded_self_attack_negative': True, 'burn_in_bounty_capped': True}
 20/20 seeds passed all pass lines
 ```

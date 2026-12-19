@@ -119,15 +119,22 @@ def test_validator_scores_round_and_returns_debt():
 
 
 def test_chain_adapter_guards():
-    # No NetUID configured: adapter refuses. Validator defaults to the
-    # live NetUID 746 and dry-runs, touching no chain.
+    # Default adapter targets live NetUID 746 and dry-runs, touching
+    # no chain. Registration stays a human btcli step; an explicitly
+    # unconfigured adapter refuses weight setting.
     adapter = ChainAdapter()
-    for call in (adapter.register_subnet, lambda: adapter.set_weights({1: 1.0})):
-        try:
-            call()
-            raise AssertionError("must raise without NetUID")
-        except NotImplementedError:
-            pass
+    assert adapter.netuid == 746
+    assert adapter.set_weights({1: 1.0})["dry_run"] is True
+    try:
+        adapter.register_subnet()
+        raise AssertionError("registration must stay human-run")
+    except NotImplementedError:
+        pass
+    try:
+        ChainAdapter(netuid=None).set_weights({1: 1.0})
+        raise AssertionError("must raise without NetUID")
+    except ValueError:
+        pass
     resp = validator.post("/chain/set-weights", json={"weights": {"1": 1.0}, "mechid": 1})
     assert resp.status_code == 200
     assert resp.json()["status"] == "dry_run"

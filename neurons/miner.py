@@ -1,4 +1,4 @@
-"""Blue/Red miner service (local only, no chain calls).
+"""Blue/Red miner service for SameRows NetUID 746 (Finney testnet).
 
 Blue: self-verifying candidate search. Rule transforms propose
 candidates; each is validated in the miner's own sandbox against
@@ -11,14 +11,22 @@ Run: uvicorn neurons.miner:app --port 8091
 """
 from __future__ import annotations
 
+import os
+
 from fastapi import FastAPI
 from pydantic import BaseModel
+
+from neurons.chain import env_config
 
 from samerows.red_engine import candidate_databases, find_counterexample, parse_ddl
 from samerows.sandbox import evaluate_rewrite, original_work
 from samerows.transforms import candidates, rewrite
 
-app = FastAPI(title="SameRows miner", version="0.3.0")
+app = FastAPI(title="SameRows miner", version="0.4.0")
+_cfg = env_config()
+if os.environ.get("SAMEROWS_REQUIRE_AUTH", "").lower() in ("1", "true"):
+    from neurons.auth import add_auth_middleware, sr25519_verifier
+    add_auth_middleware(app, sr25519_verifier)
 
 
 class BlueTask(BaseModel):
@@ -37,7 +45,8 @@ class RedTask(BaseModel):
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "samerows-miner",
-            "chain": "finney_testnet", "netuid": 746}
+            "chain": "finney_testnet", "network": _cfg["network"],
+            "netuid": _cfg["netuid"], "dry_run": _cfg["dry_run"]}
 
 
 def _literal(value) -> str:
@@ -124,3 +133,69 @@ def red_counterexample(task: RedTask) -> dict:
     if result is None:
         return {"rows_by_table": {}, "pattern": None, "verified": False}
     return result
+
+
+# --- Commit-reveal endpoints -------------------------------------------
+# Miner computes the payload at commit time, keeps salt+payload in
+# memory, returns only the commit hash. Reveal returns salt+payload;
+# the validator checks it hashes to the recorded commit, so a miner
+# cannot change its answer after seeing hidden data or rivals.
+import hashlib as _hashlib
+import json as _json
+import secrets as _secrets
+
+from samerows.sandbox import commit_hash as _commit_hash
+
+_commits: dict[str, dict] = {}
+
+
+class BlueCommitTask(BlueTask):
+    uid: int
+    round_id: str
+
+
+class RedCommitTask(RedTask):
+    uid: int
+    round_id: str
+    target_canonical_hash: str
+
+
+class RevealTask(BaseModel):
+    uid: int
+    round_id: str
+    role: str
+
+
+def _store_commit(role: str, uid: int, round_id: str, payload_obj) -> dict:
+    payload = _json.dumps(payload_obj, sort_keys=True)
+    salt = _secrets.token_hex(16)
+    digest = _commit_hash(uid, salt, payload)
+    _commits[f"{role}:{round_id}:{uid}"] = {
+        "salt": salt, "payload": payload, "digest": digest}
+    return {"commit_hash": digest, "uid": uid, "role": role}
+
+
+@app.post("/blue/commit")
+def blue_commit(task: BlueCommitTask) -> dict:
+    result = blue_search(task)
+    return _store_commit("blue", task.uid, task.round_id,
+                         {"rewrite_sql": result["rewrite_sql"]})
+
+
+@app.post("/red/commit")
+def red_commit(task: RedCommitTask) -> dict:
+    result = find_counterexample(task.original_sql, task.target_sql,
+                                 list(task.ddl), task.allowed_tables)
+    rows = result["rows_by_table"] if result else {}
+    return _store_commit("red", task.uid, task.round_id, {
+        "target_canonical_hash": task.target_canonical_hash,
+        "rows_by_table": rows})
+
+
+@app.post("/reveal")
+def reveal(task: RevealTask) -> dict:
+    entry = _commits.pop(f"{task.role}:{task.round_id}:{task.uid}", None)
+    if entry is None:
+        return {"revealed": False, "reason": "no_commit_stored"}
+    return {"revealed": True, "salt": entry["salt"],
+            "payload": entry["payload"]}

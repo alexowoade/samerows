@@ -1,7 +1,6 @@
 # SameRows Testnet Runbook
 
-Alex overrode sequencing on 19 Dec 2026: start everything now, while
-PartGate still submits 20 Dec 2026. No step spends real money. Testnet only.
+No step spends real money. Testnet only.
 
 ## Verified 19 Dec 2026 against installed bittensor 11.3.15
 
@@ -29,8 +28,6 @@ PartGate still submits 20 Dec 2026. No step spends real money. Testnet only.
   claim a NetUID we do not have.
 - Final: conflicting 12 Jan and 19 Jan 2027 dates are published. Plan to
   12 Jan 2027 until organizers confirm the later date.
-- Kill gate: if testnet registration is still blocked on 3 Jan 2027,
-  stop and protect AjoShield (16 Jan) and CounterCall/Twilio.
 
 ## Steps in order
 
@@ -90,10 +87,8 @@ the vertical. Order matters; each live step only on Alex's word.
 - 19 Dec 2026: subnet 746 activated, extrinsic 8696937-0006,
   fee 0.000172344 test TAO. Start delay was 0 blocks.
 - 19 Dec 2026: max_allowed_uids set 256 -> 128, extrinsic 8696978-0006,
-  fee 0.000146412 test TAO, ahead of dual mechanisms (count=2 command
-  given to Alex next, result not yet recorded here).
-- 19 Dec 2026: max_allowed_uids set to 128, extrinsic 8696978-0006.
-  Mechanism count set to 2 live, extrinsic 8697044-0006,
+  fee 0.000146412 test TAO. Mechanism count set to 2 live,
+  extrinsic 8697044-0006,
   fee 0.000317786 test TAO. mechid 0 Blue, mechid 1 Red.
 - 19 Dec 2026: emission split none (equal 50/50). Commit-reveal
   weights already True. Subnet identity set on chain (SameRows,
@@ -127,3 +122,9 @@ the vertical. Order matters; each live step only on Alex's word.
   80/20 mechanism split after rate-limit window clears around
   block 8704244; verify btcli form with --help first. Live split
   stays 50/50 until then.
+- 19 Dec 2026: Section 1 audit fixes + Layer 5 in code (role-aware
+  debt settlement closing cross-mechanism weight leakage, canonical
+  alias normalization before commutative sort, union/decorrelation
+  soundness, worker FSIZE/CPU rlimits, btauth/1 auth, active
+  validator loop, smoke/live-round scripts). No chain change;
+  80/20 split still pending owner action after block ~8704244.

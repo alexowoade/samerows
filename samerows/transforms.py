@@ -200,6 +200,18 @@ def _agg_name(node) -> str:
     return (node.sql_name() or "").upper() if isinstance(node, exp.AggFunc) else ""
 
 
+def _retable(node, from_aliases: set[str], to_alias: str):
+    """Copy of node with column table refs in from_aliases rewritten
+    to to_alias, so aggregates from subqueries that aliased the same
+    child table differently (orders o1 / orders o2) all reference the
+    one alias the pre-aggregation FROM clause keeps."""
+    clone = node.copy()
+    for col in clone.find_all(exp.Column):
+        if col.table.lower() in from_aliases:
+            col.set("table", exp.to_identifier(to_alias))
+    return clone
+
+
 def correlated_scalar_decorrelation(tree) -> bool:
     """Correlated scalar aggregate subqueries -> one pre-aggregated
     LEFT JOIN. Solves the hero ORIGINAL_SQL natively.
@@ -280,6 +292,19 @@ def correlated_scalar_decorrelation(tree) -> bool:
             return False
         alias = proj.alias_or_name.lower()
         arg = agg.this
+        if extra and isinstance(arg, exp.Distinct):
+            # COUNT(DISTINCT x) with an extra predicate cannot move
+            # inside CASE: COUNT(CASE WHEN ... THEN DISTINCT x END)
+            # is invalid SQL, and COUNT(DISTINCT CASE WHEN ... THEN
+            # x END) counts a NULL bucket the original never sees in
+            # some engines. Skip the transform rather than guess.
+            return False
+        # Normalize this subquery's child alias to the first one seen:
+        # the pre-aggregation keeps a single FROM alias.
+        agg = _retable(agg, {c_alias, c_table}, child_alias)
+        arg = agg.this
+        extra = [_retable(p, {c_alias, c_table}, child_alias)
+                 for p in extra]
         if extra:
             cond = " AND ".join(
                 p.sql(dialect="duckdb") for p in extra)
@@ -450,6 +475,26 @@ def union_all_branch_merge(tree) -> bool:
             return False
         parsed.append((branch, domain, rest))
     (b1, (col1, lit1), rest1), (b2, (col2, lit2), rest2) = parsed
+    if lit1 == lit2:
+        # Same literal in both branches: UNION ALL preserves both
+        # copies of every row; GROUP BY would silently deduplicate.
+        return False
+    # The projected literal must be the branch's own filter literal.
+    # A branch projecting 'tier_a' under WHERE status='paid' would
+    # otherwise be rewritten to output 'paid'. Positions must align:
+    # wherever one branch projects a literal, the other must too, and
+    # each must equal its branch literal.
+    for branch, lit in ((b1, lit1), (b2, lit2)):
+        for proj in branch.expressions:
+            inner = proj.this if isinstance(proj, exp.Alias) else proj
+            if isinstance(inner, exp.Literal) \
+                    and not (inner.is_string and inner.name == lit):
+                return False
+    for p1, p2 in zip(b1.expressions, b2.expressions):
+        i1 = p1.this if isinstance(p1, exp.Alias) else p1
+        i2 = p2.this if isinstance(p2, exp.Alias) else p2
+        if isinstance(i1, exp.Literal) != isinstance(i2, exp.Literal):
+            return False
     if col1.sql(dialect="duckdb", normalize=True) != \
             col2.sql(dialect="duckdb", normalize=True) or rest1 != rest2:
         return False
@@ -486,7 +531,8 @@ def union_all_branch_merge(tree) -> bool:
     group_cols = [e.sql(dialect="duckdb") for e in group.expressions] \
         if group else []
     where_parts = rest1 + [
-        f"{col_sql} IN ('{lit1}', '{lit2}')"]
+        f"{col_sql} IN ('{lit1.replace(chr(39), chr(39) * 2)}', "
+        f"'{lit2.replace(chr(39), chr(39) * 2)}')"]
     rewritten = (
         f"SELECT {', '.join(projections)} {from_sql} {joins_sql} "
         f"WHERE {' AND '.join(where_parts)} "

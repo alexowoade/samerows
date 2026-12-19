@@ -1,5 +1,9 @@
 # Local Proof Log
 
+Sections are chronological; early demo/benchmark numbers are
+superseded by the scan-input metric in the Layers 3+4 section and
+the current section at the end.
+
 19 Dec 2026, Muse workspace, pinned duckdb 2.0.1 / sqlglot 30.41.0.
 
 ## Demo round (scripts/demo_round.py)
@@ -107,3 +111,37 @@ Benchmark, 10 tasks, 3 schemas, all reported:
   burn-in ramp tested, including S_B = 1.5, 3, 10.
 - No chain change. 80/20 split pending owner action after the
   rate-limit window clears around block 8704244; live split 50/50.
+
+## Section 1 audit fixes + Layer 5 (19 Dec 2026, after Layers 3+4)
+
+- Cross-mechanism weight leakage closed: debt settles per role in
+  commit order, adjusted_blue/adjusted_red credit the exact earning
+  UID, mechid 0/1 weights built strictly from those dicts. Regression
+  tests: dummy Red submission leaks nothing to mechid 1 (burn takes
+  all), shared coldkey pays earning UID 5 not lowest UID 2.
+- canonical_hash normalizes table aliases before commutative sorting;
+  reverse-alphabetical alias clone hashes identically.
+- union_all_branch_merge requires distinct branch literals and
+  projected literal equal to branch filter literal.
+  correlated_scalar_decorrelation skips COUNT DISTINCT with extra
+  predicate (no invalid SQL) and retables multi-alias child refs.
+- Worker rlimits: RLIMIT_NPROC removed (counts whole OS user),
+  RLIMIT_FSIZE=0 with SIGXFSZ ignored, RLIMIT_CPU=10, NOFILE 256.
+- Layer 5: neurons/auth.py btauth/1 sr25519 headers with replay
+  window/cache and FastAPI middleware; ChainAdapter.sign_request
+  implemented (injected signer or operator hotkey). Real sr25519
+  generated-keypair sign/verify test passes with substrate-interface
+  installed; skips in core-only environments.
+- neurons/validator_loop.py: httpx commit-reveal rounds, hidden seed
+  from post-commit block hash, persistent ledger/standing-best,
+  dual-mechanism dry-run weights, hash-chained signed receipts.
+  End-to-end test with fake miners: buggy Blue slashed, Red paid,
+  mechid 0 burn-only, receipt chain links round 2 to round 1.
+- scripts/smoke_test.py read-only NetUID 746 check (offline-graceful:
+  reports bittensor not installed in core env, exit 0);
+  scripts/run_live_round.py dry-run default, live needs --live plus
+  SAMEROWS_DRY_RUN=false.
+- pytest: 97 passed with substrate-interface installed (96 passed,
+  1 skipped core-only). Demo scores {1: 0.4015, 2: -0.2045, 9: 0.1636},
+  weights {1: 0.4015, 9: 0.1636, 0: 0.4349}. Benchmark 10 tasks as
+  above, determinism [16000].

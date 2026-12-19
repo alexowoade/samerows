@@ -17,6 +17,7 @@ import json
 import math
 import re
 import resource
+import signal
 import sys
 
 import duckdb
@@ -86,13 +87,24 @@ def logical_work(profile: dict) -> int:
 def _apply_rlimits() -> None:
     """Best-effort POSIX caps inside the disposable worker.
 
-    NOFILE 256 stops descriptor exhaustion; NPROC soft cap stops the
-    worker forking helpers (DuckDB runs threads=1 and needs no child
-    processes). Failures are ignored: limits are defence in depth on
-    top of the process timeout, never a reason to fail a valid query.
+    NOFILE 256 stops descriptor exhaustion. FSIZE 0 hard-blocks any
+    regular-file write at the kernel level (temp spill, stray output
+    files); SIGXFSZ is ignored so the write fails with EFBIG instead
+    of killing the worker, and stdout pipes are unaffected. CPU caps
+    runaway compute inside the parent's wall-clock timeout.
+    RLIMIT_NPROC is deliberately NOT used: on Linux it counts every
+    process/thread of the OS user, so a low cap breaks workers on a
+    busy workstation (browser, IDE, parallel validators).
+    Failures are ignored: limits are defence in depth on top of the
+    process timeout, never a reason to fail a valid query.
     """
+    try:
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    except (ValueError, OSError, AttributeError):
+        pass
     for res, cap in ((resource.RLIMIT_NOFILE, 256),
-                     (resource.RLIMIT_NPROC, 64)):
+                     (resource.RLIMIT_FSIZE, 0),
+                     (resource.RLIMIT_CPU, 10)):
         try:
             soft, hard = resource.getrlimit(res)
             new_soft = cap if hard == resource.RLIM_INFINITY else min(cap, hard)

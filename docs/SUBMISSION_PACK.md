@@ -29,14 +29,26 @@ rewrite loses money.
 
 ## What is built
 - Allowlist SQL sandbox: only validator-owned tables and approved
-  deterministic functions, exact typed row comparison, disposable
-  timeout worker, pinned DuckDB logical-work scoring.
-- Blue/Red scoring with commit-reveal design, canonical AST dedup,
-  one earning hotkey per coldkey, reward debt ledger.
-- FastAPI miner and validator neurons, seeded hidden-database generator.
-- 19 adversarial tests passing, Assay 7/7 scenarios held.
-- Benchmark: 31.6%, 95.1% and 1.0% logical-work reduction across three
-  structural rewrite tasks, all reported including the weak one.
+  deterministic functions, exact schema + typed row comparison,
+  disposable timeout worker, deterministic logical work (operator
+  intermediate rows plus scan input rows_scanned).
+- Blue/Red scoring with commit-reveal, canonical AST dedup, one
+  earning hotkey per coldkey, coldkey-keyed reward debt, burn-UID
+  capped weights, crowded-Blue bounty scaling, disposable-coldkey
+  burn-in, role-aware settlement (no cross-mechanism weight leakage).
+- Blue miner with self-verifying candidate search (solves the hero
+  correlated query natively, 26735 -> 16000, 40.2% less); Red miner
+  with schema-agnostic counterexample synthesizer and shrinker
+  (1-row break of the buggy rewrite).
+- Active validator loop over httpx: commit-reveal rounds, hidden seed
+  from post-commit block hash, persistent ledger, dual-mechanism
+  weights, hash-chained signed receipts; btauth/1 sr25519 request
+  auth; read-only smoke test and dry-run live-round scripts.
+- 97 tests passing (96 + 1 sr25519 test skipping without chain extra),
+  Assay 7/7 scenarios held wired to the real mechanism, 20-seed
+  preregistered simulation 20/20 (docs/SIMULATION_PROOF.md).
+- Benchmark: 10 tasks, 3 schemas, all reported including 0.0% tasks;
+  highlights 40.2%, 95.1%, 60.3%, 33.3% logical-work reductions.
 
 ## Differentiation
 PlanRace competes on structured index plans for validator-owned SQL.
@@ -48,7 +60,8 @@ DDL from miners.
 Equivalence is adversarially tested on hidden databases and defended by
 the Red market. It is not a formal proof for general SQL. DuckDB logical
 work is a cost proxy; warehouse dialect transfer needs per-dialect
-validation before production use.
+validation before production use. Continuous unattended rounds against
+public miner endpoints and the Subtensor EVM escrow are not built yet.
 
 ## Disclosure
 Built during the 2026 Bittensor Global Hackathon with AI assistance.
@@ -60,43 +73,29 @@ warehouse credits. Nobody checks whether the cheaper query still returns
 the same rows.
 0:25 SameRows: Blue miners rewrite the query. Red miners get paid to
 break the rewrite. Only rewrites nobody can break earn.
-0:50 Live round: original correlated query, logical work 23402. Good
-rewrite, same rows, work 16000. Echo earns zero. random() is rejected
-before execution.
+0:50 Live round: original correlated query, logical work 26735. Good
+rewrite, same rows, work 16000 (40.2% less). Echo earns zero. random()
+is rejected before execution.
 1:35 The break: a buggy inner-join rewrite passes the hidden database.
 Red submits one customer with no orders. Rows differ. Blue is slashed,
 Red earns the bounty, and Blue plus Red together lose money, so
 self-attack does not pay.
-2:20 Proof: 19 tests, Assay 7 of 7, determinism check identical across
-five runs, benchmark numbers including the weak 1.0% task.
+2:20 Proof: 97 tests, Assay 7 of 7, 20-seed simulation 20/20,
+determinism check identical across five runs, benchmark numbers
+including the 0.0% tasks, live NetUID 746 dual mechanisms.
 2:45 Close: same rows, less work, break it if you can. Repo and testnet
 NetUID on screen. Try the demo round yourself from the README.
 
 ## HackQuest form fields (300 character limit each, verified 19 Dec 2026)
 
-No Save Draft button exists. Checkpoints are separate Typeform submissions.
-Checkpoint 2 Typeform: https://xsxo494365r.typeform.com/to/tUCKuQgw
-ends 22 Dec 2026 16:59 WAT. Final form requires: name, project name,
-Telegram (@alexowoade), email, GitHub link, track, description,
-project URL, wallet address, demo video link. Testnet NetUID optional
-on the form, required by Track 1 rules.
+Checkpoint 2 ends 22 Dec 2026 16:59 WAT; final deadline planned to
+12 Jan 2027 until organizers confirm the later published date. Final
+form requires: name, project name, Telegram, email, GitHub link,
+track, description, project URL, wallet address, demo video link.
+Testnet NetUID optional on the form, required by Track 1 rules: 746.
 
 Project Description (under 300 chars):
 Blue miners rewrite slow SQL for less deterministic logical work with exactly the same rows. Red miners earn bounties breaking rewrites with tiny counterexample databases. Only rewrites nobody can break earn; self-attack loses money.
 
 Anything else (under 300 chars):
-19 tests passing, Assay 7/7. Benchmark cuts 31.6%, 95.1%, 1.0%, all reported. Equivalence is adversarially tested plus Red-defended, not formal proof. Built with AI assistance. NetUID 746 live: dual mechanisms, commit-reveal, miners UID 1/2, weights set.
-
-## Checkpoint 2 Typeform answers (filled 19 Dec 2026, not submitted)
-
-Form: https://xsxo494365r.typeform.com/to/tUCKuQgw
-Deadline: 22 Dec 2026 16:59 WAT. Video link still required.
-If the browser tab closes, refill with exactly these answers:
-1. Your Name: Alex Owoade
-2. Project Name: SameRows
-3. Telegram: @alexowoade
-4. Email: alexowoade@gmail.com
-5. Project Description: Blue miners rewrite slow SQL for less deterministic logical work with exactly the same rows. Red miners earn bounties breaking rewrites with tiny counterexample databases. Only rewrites nobody can break earn; self-attack loses money. Prototype status: working local prototype, 19 tests passing, Assay 7/7 held, FastAPI miner and validator neurons, benchmark logical-work cuts 31.6%, 95.1%, 1.0% across three tasks. Bittensor integration: btcli 11.3.15 verified, chain adapter wraps bt.set_weights with dry-run default. Live on Finney testnet as NetUID 746, registered 19 Dec 2026 block 8696671 (tx 8696671-0006) and activated (extrinsic 8696937-0006); max_allowed_uids 128, native dual mechanisms live (mechid 0 Blue, mechid 1 Red, equal 50/50, extrinsic 8697044-0006), commit-reveal weights on, subnet identity on chain (extrinsic 8697073-0006), UID 0 validator, Blue UID 1 and Red UID 2 registered from separate non-owner coldkeys, validator weight rows committed on both mechanisms (extrinsics 8697130-0006 and 8697134-0006). Code public on GitHub commit 1f1c12c. Not yet: continuous rounds, EVM escrow (phase 2).
-6. Selected Track: Build a Subnet
-7. GitHub: https://github.com/alexowoade/samerows
-8. Demo/Pitch Video Link (First Draft): TO ADD after Alex approves video
+97 tests, Assay 7/7, simulation 20/20. Benchmark 10 tasks incl. 0.0% reported. Equivalence adversarially tested plus Red-defended, not formal proof. AI-assisted. NetUID 746 live: dual mechanisms, commit-reveal, miners UID 1/2, weights set.

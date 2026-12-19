@@ -43,8 +43,12 @@ index suggestions, no DDL from miners, ever.
   then Red breaks it with a one-row counterexample (a customer with no
   orders). Blue scores negative, Red earns a bounty, and Blue + Red
   combined net negative.
-- 48 tests pass, including Layer 1-4 security, economics, sandbox and
-  miner regressions. Assay: all 7 scenarios HELD, wired to the real
+- 97 tests pass (96 + 1 sr25519 test that skips without the chain
+  extra), including Layer 1-5 security, economics, sandbox, miner,
+  auth and validator-loop regressions. Role-aware debt settlement:
+  mechid 0 weights come only from adjusted Blue scores and mechid 1
+  only from adjusted Red scores, credited to the exact earning UID,
+  so a dummy Red submission cannot leak a Blue score into the Red pool. Assay: all 7 scenarios HELD, wired to the real
   mechanism settlement. 20-seed preregistered simulation: see
   docs/SIMULATION_PROOF.md.
 - Blue miner: self-verifying candidate search over eight transforms
@@ -76,6 +80,8 @@ PYTHONPATH=. python -m pytest -q
 assay run scripts/assay_adapter.py
 PYTHONPATH=. uvicorn neurons.miner:app --port 8091
 PYTHONPATH=. uvicorn neurons.validator:app --port 8092
+PYTHONPATH=. python scripts/smoke_test.py
+PYTHONPATH=. python scripts/run_live_round.py --blue 1@http://127.0.0.1:8091 --red 2@http://127.0.0.1:8091
 ```
 
 ## Honest status
@@ -91,9 +97,16 @@ registered from separate non-owner coldkeys, and validator weight rows
 committed on both mechanisms (mechid 0 extrinsic 8697130-0006, mechid 1
 extrinsic 8697134-0006). Full log in `docs/TESTNET_RUNBOOK.md`.
 
-Still honest limits: miner and validator neurons run locally as FastAPI
-services, continuous rounds are not running yet, and the Subtensor EVM
-escrow is phase 2, not built. Equivalence is adversarially tested plus
+Active validator loop (`neurons/validator_loop.py`) drives
+commit-reveal rounds over httpx with btauth/1 sr25519-signed requests,
+hidden-seed derivation from the post-commit block hash, persistent
+debt ledger, dual-mechanism weight submission (dry-run by default)
+and hash-chained signed round receipts; `scripts/smoke_test.py`
+reads live NetUID 746 state read-only and
+`scripts/run_live_round.py` runs one round (live only with --live
+plus SAMEROWS_DRY_RUN=false). Still honest limits: continuous
+unattended rounds against public miner endpoints are not running yet,
+and the Subtensor EVM escrow is phase 2, not built. Equivalence is adversarially tested plus
 Red-defended, not a formal proof. See `docs/LIMITATIONS.md` and
 `docs/INCENTIVE_DESIGN.md`.
 
@@ -103,3 +116,21 @@ Built during the 2026 Bittensor Global Hackathon with AI assistance.
 Mechanism design, code and tests in this repository are new work for this
 hackathon. Assay (`assay-bittensor`) is a third-party testing tool used
 as a CI gate, not part of the subnet.
+
+## Layers 6 and 7 (19 Dec 2026)
+
+- Property tests (`tests/test_properties.py`, Hypothesis): validator
+  safety, canonical-hash invariance, ledger/weight invariants,
+  single-earner settlement, self-attack negativity, no cross-mechanism
+  leakage.
+- Multi-round 20-seed simulation, 12 pass lines per seed including
+  debt rotation, clone/Sybil caps, dummy-Red isolation, crowded-Blue
+  and burn-in: docs/SIMULATION_PROOF.md. Assay naive control fails
+  5 of 7 adversaries where the hardened mechanism holds 7 of 7:
+  docs/ASSAY_REPORT.md.
+- Zero-PII GitHub PR Action (`integrations/github_action/`), Gamma-ready
+  gateway (`gateway/app.py`, in-memory jobs, no billing yet), dialect
+  hazard checker (`samerows/dialects.py`), and a minimal escrow contract
+  (`contracts/SameRowsEscrow.sol`) that is NOT deployed; precompile
+  addresses/ABIs must be confirmed via `btcli evm abi` first.
+  GTM and mainnet economics: docs/GTM_AND_MAINNET.md.

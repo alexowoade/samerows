@@ -190,19 +190,13 @@ def _sort_commutative(node):
     return node
 
 
-def canonical_hash(sql: str) -> str:
-    """Hash after alias stripping, constant folding / tautology
-    elimination (AND 1=1), commutative operand sorting and trivial
-    subquery/CTE unwrapping. Cosmetic and structural clones collapse;
-    this is a dedup aid, not a Sybil proof on its own."""
-    tree = sqlglot.parse_one(sql, read="duckdb")
-    tree = _unwrap_trivial(tree)
-    try:
-        tree = simplify(tree)
-    except Exception:
-        pass
-    tree = _unwrap_trivial(tree)
-    tree = _sort_commutative(tree)
+def _normalize_aliases(tree) -> None:
+    """Rename table aliases to _a1, _a2, ... in first-appearance order
+    and strip output aliases. Must run BEFORE commutative sorting:
+    sorting compares operand SQL text, so sorting on raw alias names
+    lets a reverse-alphabetical alias rename (a/b -> z/a) flip an EQ
+    operand order and produce a different hash for a pure alias clone.
+    After normalization both clones compare as _a1/_a2 and sort alike."""
     alias_map: dict[str, str] = {}
     for alias in tree.find_all(exp.TableAlias):
         old = alias.name
@@ -216,6 +210,22 @@ def canonical_hash(sql: str) -> str:
     for alias in tree.find_all(exp.Alias):
         if not isinstance(alias.parent, exp.Table):
             alias.set("alias", None)
+
+
+def canonical_hash(sql: str) -> str:
+    """Hash after alias normalization, constant folding / tautology
+    elimination (AND 1=1), commutative operand sorting and trivial
+    subquery/CTE unwrapping. Cosmetic and structural clones collapse;
+    this is a dedup aid, not a Sybil proof on its own."""
+    tree = sqlglot.parse_one(sql, read="duckdb")
+    tree = _unwrap_trivial(tree)
+    try:
+        tree = simplify(tree)
+    except Exception:
+        pass
+    tree = _unwrap_trivial(tree)
+    _normalize_aliases(tree)
+    tree = _sort_commutative(tree)
     normalized = tree.sql(dialect="duckdb", normalize=True, comments=False)
     return hashlib.sha256(normalized.encode()).hexdigest()
 

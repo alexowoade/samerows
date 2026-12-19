@@ -148,6 +148,13 @@ class RoundResult:
     weights: dict[int, float] = field(default_factory=dict)
     receipts: list[dict] = field(default_factory=list)
     adjusted_scores: dict[int, float] = field(default_factory=dict)
+    # Role-aware debt-adjusted scores: adjusted_blue credits the exact
+    # earning Blue UID, adjusted_red the exact earning Red UID. Weights
+    # for mechid 0/1 are built strictly from these, never from the
+    # combined dict filtered by UID membership (which leaked a Blue
+    # score into mechid 1 when the same UID filed a dummy Red entry).
+    adjusted_blue: dict[int, float] = field(default_factory=dict)
+    adjusted_red: dict[int, float] = field(default_factory=dict)
     debt: dict[str, float] = field(default_factory=dict)
     # Native dual mechanisms: mechid 0 = Blue, mechid 1 = Red.
     # Both always sum to 1.0 including the burn UID remainder.
@@ -201,6 +208,8 @@ def score_round(
     allowed_tables: set[str],
     standing_best_work: int | None = None,
     ledger: RewardDebtLedger | None = None,
+    non_reveal_penalties: dict[int, float] | None = None,
+    non_reveal_penalty_coldkeys: dict[int, str] | None = None,
 ) -> RoundResult:
     baseline = original_work(original_sql, hidden_databases)
     if standing_best_work is not None:
@@ -292,11 +301,13 @@ def score_round(
         result.blue_scores[uid] = (
             -SLASH_FACTOR * reward if uid in broken else reward)
 
+    penalties = non_reveal_penalties or {}
     # Combined view kept for API compatibility; blue/red stay separate so
     # a same-UID Red bounty is never overwritten by Blue settlement.
-    for uid in set(result.blue_scores) | set(result.red_scores):
+    for uid in set(result.blue_scores) | set(result.red_scores) | set(penalties):
         result.scores[uid] = (result.blue_scores.get(uid, 0.0)
-                              + result.red_scores.get(uid, 0.0))
+                              + result.red_scores.get(uid, 0.0)
+                              + penalties.get(uid, 0.0))
 
     # Standing-best ratchet: only unbroken surviving rewrites lower it.
     candidates = [w for uid, w in blue_work.items() if uid not in broken]
@@ -304,37 +315,65 @@ def score_round(
         candidates.append(standing_best_work)
     result.new_standing_best_work = min(candidates) if candidates else None
 
-    # Debt keyed by coldkey when known, so hotkey rotation under the same
-    # coldkey cannot whitewash a slash. Scores sharing a key settle once.
+    # Role-aware debt settlement. Debt is keyed by coldkey when known,
+    # so hotkey rotation under the same coldkey cannot whitewash a
+    # slash, but the adjusted remainder is credited to the exact UID
+    # that earned it in that role. Blue settles first (a slash becomes
+    # debt), then Red settles against whatever debt remains, so a
+    # self-falsifier's bounty first repays its own slash. Settling the
+    # combined dict and filtering by UID membership leaked Blue scores
+    # into mechid 1 (dummy Red submission) and paid the lowest UID on
+    # a shared coldkey instead of the earning UID; both are closed by
+    # settling per (role, uid) in commit order.
     coldkey_of: dict[int, str] = {}
     for sub in list(blues) + list(reds):
         if sub.coldkey:
             coldkey_of[sub.uid] = sub.coldkey
+    for uid, coldkey in (non_reveal_penalty_coldkeys or {}).items():
+        if coldkey:
+            coldkey_of.setdefault(uid, coldkey)
 
     def ledger_key(uid: int) -> str:
         return f"ck:{coldkey_of[uid]}" if uid in coldkey_of else f"uid:{uid}"
 
-    keyed_scores: dict[str, float] = {}
-    key_uids: dict[str, list[int]] = {}
-    for uid, score in result.scores.items():
-        key = ledger_key(uid)
-        keyed_scores[key] = keyed_scores.get(key, 0.0) + score
-        key_uids.setdefault(key, []).append(uid)
     active_ledger = ledger if ledger is not None else RewardDebtLedger()
-    keyed_adjusted = active_ledger.apply(keyed_scores)
-    result.adjusted_scores = {uid: 0.0 for uid in result.scores}
-    for key, uids in key_uids.items():
-        # Adjusted remainder goes to the earliest-committed uid on the key.
-        result.adjusted_scores[sorted(uids)[0]] = keyed_adjusted.get(key, 0.0)
+
+    # Pass 1: slashes and non-reveal penalties enter coldkey debt
+    # FIRST, so a penalised/slashed coldkey cannot earn on another
+    # hotkey (or another role) later in this same round.
+    for uid in sorted(result.blue_scores):
+        if result.blue_scores[uid] < 0:
+            active_ledger.apply({ledger_key(uid): result.blue_scores[uid]})
+    for uid in sorted(penalties):
+        if penalties[uid] < 0:
+            active_ledger.apply({ledger_key(uid): penalties[uid]})
+
+    def settle_positive(scores: dict[int, float],
+                        subs: list) -> dict[int, float]:
+        order = {s.uid: s.commit_order for s in subs}
+        adjusted: dict[int, float] = {}
+        for uid in sorted(scores, key=lambda u: (order.get(u, 0), u)):
+            if scores[uid] > 0:
+                key = ledger_key(uid)
+                adjusted[uid] = active_ledger.apply({key: scores[uid]})[key]
+            else:
+                adjusted[uid] = 0.0
+        return adjusted
+
+    # Pass 2 Blue positives, Pass 3 Red positives, exact earning UID.
+    result.adjusted_blue = settle_positive(result.blue_scores, blues)
+    result.adjusted_red = settle_positive(result.red_scores, reds)
+    result.adjusted_scores = {
+        uid: result.adjusted_blue.get(uid, 0.0)
+        + result.adjusted_red.get(uid, 0.0)
+        for uid in set(result.adjusted_blue) | set(result.adjusted_red)
+    }
     result.debt = active_ledger.to_dict()
 
-    # Capped weights with burn-UID sink on both mechanisms. Empty rounds
-    # return {0: 1.0}; a lone small bounty never captures the whole pool.
+    # Capped weights with burn-UID sink on both mechanisms, built
+    # strictly from the role-adjusted dicts. Empty rounds return
+    # {0: 1.0}; a lone small bounty never captures the whole pool.
     result.weights = RewardDebtLedger.capped_weights(result.adjusted_scores)
-    blue_uids = {b.uid for b in blues}
-    red_uids = {r.uid for r in reds}
-    result.blue_weights = RewardDebtLedger.capped_weights(
-        {u: v for u, v in result.adjusted_scores.items() if u in blue_uids})
-    result.red_weights = RewardDebtLedger.capped_weights(
-        {u: v for u, v in result.adjusted_scores.items() if u in red_uids})
+    result.blue_weights = RewardDebtLedger.capped_weights(result.adjusted_blue)
+    result.red_weights = RewardDebtLedger.capped_weights(result.adjusted_red)
     return result
