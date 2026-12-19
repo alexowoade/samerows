@@ -1,0 +1,71 @@
+{
+  "adjusted_blue": {
+    "1": 0.572463768115942
+  },
+  "adjusted_red": {},
+  "block_hash": "block:8697988",
+  "blue_scores": {
+    "1": 0.572463768115942
+  },
+  "blue_uids": [
+    1
+  ],
+  "blue_weights_mechid_0": {
+    "0": 0.427536231884058,
+    "1": 0.572463768115942
+  },
+  "debt": {},
+  "errors": [],
+  "netuid": 746,
+  "network": "test",
+  "non_reveal_penalties": {},
+  "prev_receipt_hash": "",
+  "receipt_hash": "6f9c2bc82dc4ec269999bc3c615465a99a58aeecd944ecd7224f01c2843e818a",
+  "receipts": [
+    {
+      "baseline_work": 2208,
+      "burn_in_multiplier": 1.0,
+      "canonical_hash": "8038b159e6c4041c70c49777b1a69329453a31005c9eca112cda399a3289125f",
+      "logical_work": 944,
+      "provisional_reward": 0.572463768115942,
+      "reason": "ok",
+      "role": "blue",
+      "uid": 1,
+      "valid": true
+    }
+  ],
+  "red_scores": {},
+  "red_uids": [],
+  "red_weights_mechid_1": {
+    "0": 1.0
+  },
+  "round_id": "live003",
+  "seed": 14186476803670375602,
+  "signature": null,
+  "signer_hotkey": null,
+  "standing_best_work": 944,
+  "timestamp_ns": 1797720171750327565,
+  "weight_outcomes": {
+    "0": {
+      "dry_run": false,
+      "mechid": 0,
+      "netuid": 746,
+      "network": "test",
+      "result": "ExtrinsicResult(success=True, message='Success', block_hash='0xf0f89bd4b9aa208fce448ffeae2305514365e2cd3ec500ce7ec63b924c3cff01', extrinsic_id='8697990-0008', explorer_url=None, fee=\u03c40.000000000, events=[{'phase': 'ApplyExtrinsic', 'extrinsic_idx': 8, 'event': {'event_index': '076c', 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 746, '0x8faa7eeae0fa0434ef73f9e8d686c4a835bdde2545a5ae4ca9f48af963a071a7', 34972640)}, 'event_index': 7, 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 746, '0x8faa7eeae0fa0434ef73f9e8d686c4a835bdde2545a5ae4ca9f48af963a071a7', 34972640), 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 8, 'event': {'event_index': '0600', 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}}, 'event_index': 6, 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}, 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 8, 'event': {'event_index': '0000', 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}}, 'event_index': 0, 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}, 'topics': []}], error=None, data={'reveal_round': 34972640})",
+      "weights": {
+        "0": 0.427536231884058,
+        "1": 0.572463768115942
+      }
+    },
+    "1": {
+      "dry_run": false,
+      "mechid": 1,
+      "netuid": 746,
+      "network": "test",
+      "result": "ExtrinsicResult(success=True, message='Success', block_hash='0x67dca72d8b6a445def7bcf3f15b29c70b0e91bc3d9b4614fd44bde9d40bd29aa', extrinsic_id='8697993-0008', explorer_url=None, fee=\u03c40.000000000, events=[{'phase': 'ApplyExtrinsic', 'extrinsic_idx': 8, 'event': {'event_index': '076c', 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 4842, '0xca3e04eb942015f56af093178241ef0336fe77114c91b3d7d0c752b674328430', 34972641)}, 'event_index': 7, 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 4842, '0xca3e04eb942015f56af093178241ef0336fe77114c91b3d7d0c752b674328430', 34972641), 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 8, 'event': {'event_index': '0600', 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}}, 'event_index': 6, 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}, 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 8, 'event': {'event_index': '0000', 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}}, 'event_index': 0, 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}, 'topics': []}], error=None, data={'reveal_round': 34972641})",
+      "weights": {
+        "0": 1.0
+      }
+    }
+  }
+}
