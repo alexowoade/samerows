@@ -20,6 +20,8 @@ from pydantic import BaseModel, ConfigDict
 
 from neurons.miner import BlueTask, blue_search
 from samerows.receipt import make_receipt, verify_receipt
+from samerows.dialects import transpile_all
+from samerows.red_engine import find_counterexample
 from samerows.sandbox import validate_sql
 from samerows.zero_pii import (parse_schema_ddl, reject_row_data_keys,
                                 validate_query_sql)
@@ -93,17 +95,24 @@ def create_app(rate_limit: int | None = None,
             raise HTTPException(status_code=422, detail=str(exc))
         allowed = {t.lower() for t in req.allowed_tables} \
             or schema_tables
-        if allowed:
-            ok, reason = validate_sql(req.sql, allowed)
-            if not ok:
-                raise HTTPException(status_code=422,
-                                    detail=f"invalid sql: {reason}")
+        # Always allowlist-validate, even with empty ddl/allowed:
+        # table functions like read_csv must never slip through.
+        ok, reason = validate_sql(req.sql, allowed)
+        if not ok:
+            raise HTTPException(status_code=422,
+                                detail=f"invalid sql: {reason}")
         result = blue_search(BlueTask(
             original_sql=req.sql, ddl=ddl,
             allowed_tables=sorted(allowed)))
         work_before = result.get("baseline_work")
+        red_break = None
+        if result.get("transform_applied") and ddl:
+            red_break = find_counterexample(
+                req.sql, result["rewrite_sql"], ddl, sorted(allowed))
+        survived_red = red_break is None
         verified = bool(result.get("transform_applied")
-                        and result.get("logical_work") is not None)
+                        and result.get("logical_work") is not None
+                        and survived_red)
         work_after = result.get("logical_work", work_before)
         reduction_pct = None
         if work_before and work_after is not None:
@@ -126,6 +135,9 @@ def create_app(rate_limit: int | None = None,
                 "work_after": work_after,
                 "reduction_pct": reduction_pct,
                 "verified": verified,
+                "survived_red_challenge": survived_red,
+                "red_counterexample": red_break,
+                "dialect_hazards": transpile_all(result["rewrite_sql"]),
                 "note": result.get("note", ""),
                 "receipt": receipt,
                 "receipt_hash": receipt["receipt_hash"],

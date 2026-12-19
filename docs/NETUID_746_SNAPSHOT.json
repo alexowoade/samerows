@@ -1,0 +1,14 @@
+{
+  "status": "live",
+  "netuid": 746,
+  "network": "test",
+  "block": 8697609,
+  "neurons": 3,
+  "uids": [0, 1, 2],
+  "mechanism_count": "2",
+  "mechanism_split": "[]",
+  "commit_reveal_enabled": "True",
+  "weights_mechid_0": "{0: {1: 1.0}}",
+  "weights_mechid_1": "{0: {2: 1.0}}",
+  "captured": "19 Dec 2026 on operator PC, commit bc9a825"
+}

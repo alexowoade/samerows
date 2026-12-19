@@ -199,14 +199,15 @@ def _normalize_aliases(tree) -> None:
     After normalization both clones compare as _a1/_a2 and sort alike."""
     alias_map: dict[str, str] = {}
     for alias in tree.find_all(exp.TableAlias):
-        old = alias.name
+        old = (alias.name or "").lower()
         if old and old not in alias_map:
             alias_map[old] = f"_a{len(alias_map) + 1}"
         if old:
             alias.set("this", exp.to_identifier(alias_map[old]))
     for col in tree.find_all(exp.Column):
-        if col.table in alias_map:
-            col.set("table", exp.to_identifier(alias_map[col.table]))
+        table = (col.table or "").lower()
+        if table in alias_map:
+            col.set("table", exp.to_identifier(alias_map[table]))
     for alias in tree.find_all(exp.Alias):
         if not isinstance(alias.parent, exp.Table):
             alias.set("alias", None)

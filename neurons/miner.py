@@ -71,7 +71,17 @@ def _edge_databases(ddl: list[str]) -> list[list[str]]:
     if not schema:
         return databases
     seen = set()
-    for _pattern, rows in candidate_databases(schema)[:14]:
+    # Round-robin across bug classes so null_injection/boundary
+    # candidates are not truncated away on wider schemas.
+    by_class: dict[str, list] = {}
+    for pattern, rows in candidate_databases(schema):
+        by_class.setdefault(pattern.split(":")[0], []).append(rows)
+    sampled = []
+    while len(sampled) < 14 and any(by_class.values()):
+        for rows_list in by_class.values():
+            if rows_list and len(sampled) < 14:
+                sampled.append(rows_list.pop(0))
+    for rows in sampled:
         setup = list(ddl)
         for table, table_rows in rows.items():
             for row in table_rows:
@@ -131,8 +141,9 @@ def red_counterexample(task: RedTask) -> dict:
     result = find_counterexample(task.original_sql, task.target_sql,
                                  list(task.ddl), task.allowed_tables)
     if result is None:
-        return {"rows_by_table": {}, "pattern": None, "verified": False}
-    return result
+        return {"rows_by_table": {}, "pattern": None, "verified": False,
+                "found": False}
+    return {**result, "found": True}
 
 
 # --- Commit-reveal endpoints -------------------------------------------
@@ -187,9 +198,11 @@ def red_commit(task: RedCommitTask) -> dict:
     result = find_counterexample(task.original_sql, task.target_sql,
                                  list(task.ddl), task.allowed_tables)
     rows = result["rows_by_table"] if result else {}
-    return _store_commit("red", task.uid, task.round_id, {
+    stored = _store_commit("red", task.uid, task.round_id, {
         "target_canonical_hash": task.target_canonical_hash,
         "rows_by_table": rows})
+    return {**stored, "found": bool(result),
+            "target_canonical_hash": task.target_canonical_hash}
 
 
 @app.post("/reveal")

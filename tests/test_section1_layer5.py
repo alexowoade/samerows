@@ -271,7 +271,7 @@ def _fake_miner_transport(blue_sql):
               f"{payload['uid']}"] = (salt, text)
         return httpx.Response(200, json={
             "commit_hash": commit_hash(payload["uid"], salt, text),
-            "uid": payload["uid"]})
+            "uid": payload["uid"], "found": True})
 
     return httpx.MockTransport(handler)
 

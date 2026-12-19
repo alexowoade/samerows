@@ -11,14 +11,16 @@ any chain, and no key has been used.
 
 ## What it does
 
-- `open(jobId, payee, receiptHash, timeoutSeconds)` payable (alias
-  `lock(...)`): a payer locks a fee against a job's
-  verification-receipt hash (`samerows/receipt.py`). Job IDs are
-  single-use.
+- `open(jobId, queryHash, timeoutSeconds)` payable (alias
+  `lock(...)`): a payer locks a fee against the query hash (SQL +
+  schema DDL, known before work starts). `timeoutSeconds >= 60`
+  required. Job IDs are single-use. Payee and receipt hash do not
+  exist at open time.
 - `subnetState(netuid)` view: reads emission/alpha price via the
   assumed IGamma precompile. Read-only, never in the money path.
-- `settle(jobId, receiptHash)`: only the `validator` address. The
-  presented hash must equal the locked hash. The fee splits by basis
+- `settle(jobId, payee, receiptHash)`: only the `validator` address,
+  supplying the winning payee and verification receipt hash. The fee
+  splits by basis
   points: `buybackBps` to the buyback address, `treasuryBps` to the
   treasury, the remainder to the payee.
 - `refund(jobId)`: after the deadline, anyone may trigger it; the full
@@ -31,7 +33,7 @@ any chain, and no key has been used.
 
 ## What it does not do
 
-- It checks receipt-hash equality only. Whether the receipt stands for
+- It records the validator-supplied receipt hash only. Whether the receipt stands for
   a genuinely verified rewrite is the validator's off-chain
   attestation; the contract cannot re-run SQL.
 - `IMetagraph` (assumed precompile **0x0802**) / `IGamma` (assumed

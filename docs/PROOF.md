@@ -58,7 +58,8 @@ the current section at the end.
   (extrinsic 8697130-0006), mechid 1 to UID 2 (extrinsic 8697134-0006),
   reveal round 34969760.
 - Code public at https://github.com/alexowoade/samerows commit 1f1c12c.
-- Not yet: continuous rounds, EVM escrow (phase 2), checkpoint video.
+- At that point: continuous rounds, EVM escrow, checkpoint video
+  pending; superseded by Layers 6+7 section below.
 
 ## Layers 1+2 hardening (19 Dec 2026, pushed at 6b17f7d)
 
@@ -145,3 +146,21 @@ Benchmark, 10 tasks, 3 schemas, all reported:
   1 skipped core-only). Demo scores {1: 0.4015, 2: -0.2045, 9: 0.1636},
   weights {1: 0.4015, 9: 0.1636, 0: 0.4349}. Benchmark 10 tasks as
   above, determinism [16000].
+
+## Layers 6+7 + Live Revealed Weights (19 Dec 2026)
+
+- Hypothesis property tests, multi-round 20-seed simulation with 12
+  pass lines per seed (docs/SIMULATION_PROOF.md), Assay naive control
+  2/7 HELD (5 THROUGH) vs hardened 7/7 HELD (docs/ASSAY_REPORT.md),
+  CI enforces both directions.
+- Zero-PII gateway and GitHub PR Action with Red verification and
+  dialect hazard checks, dialect transpiler, GTM/mainnet doc.
+- Escrow contract written, undeployed and uncompiled; precompile
+  addresses/ABIs to confirm via `btcli evm abi` before deployment.
+- Live revealed weights at block 8697609, commit bc9a825 snapshot
+  (docs/NETUID_746_SNAPSHOT.json): mechanism_count 2,
+  commit_reveal_enabled True, weights_mechid_0 `{0: {1: 1.0}}`,
+  weights_mechid_1 `{0: {2: 1.0}}`.
+- Audit fixes after bc9a825: Red sees every Blue target (found flag),
+  post-commit block-hash provider, escrow queryHash open/settle,
+  gateway allowlist always on, case-insensitive canonical aliases.

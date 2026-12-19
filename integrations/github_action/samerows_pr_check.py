@@ -100,14 +100,22 @@ def validate_histograms(obj) -> dict:
 def check_sql(sql: str, ddl: list[str], allowed: set[str]) -> dict:
     """Rewrite + verify one query. Returns a JSON-able result dict."""
     from neurons.miner import BlueTask, blue_search
+    from samerows.dialects import transpile_all
     from samerows.receipt import make_receipt
+    from samerows.red_engine import find_counterexample
 
     cleaned = strip_dbt_jinja(sql)
     result = blue_search(BlueTask(original_sql=cleaned, ddl=ddl,
                                   allowed_tables=sorted(allowed)))
     work_before = result.get("baseline_work")
+    red_break = None
+    if result.get("transform_applied"):
+        red_break = find_counterexample(
+            cleaned, result["rewrite_sql"], ddl, sorted(allowed))
+    survived_red = red_break is None
     verified = bool(result.get("transform_applied")
-                    and result.get("logical_work") is not None)
+                    and result.get("logical_work") is not None
+                    and survived_red)
     work_after = result.get("logical_work", work_before)
     reduction_pct = None
     if work_before and work_after is not None:
@@ -125,6 +133,9 @@ def check_sql(sql: str, ddl: list[str], allowed: set[str]) -> dict:
         "transform_applied": bool(result.get("transform_applied")),
         "transforms": result.get("transforms", []),
         "verified": verified,
+        "survived_red_challenge": survived_red,
+        "red_counterexample": red_break,
+        "dialect_hazards": transpile_all(result["rewrite_sql"]),
         "work_before": work_before,
         "work_after": work_after,
         "reduction_pct": reduction_pct,
@@ -183,7 +194,7 @@ def render_pr_comment(results: list[dict],
         lines.append(f"Verification receipt: `{r['receipt_hash']}`")
         lines.append("")
     lines.append(
-        "_Logical work is DuckDB intermediate rows on synthesized "
+        "_Logical work is DuckDB logical work (max of intermediate rows and rows_scanned scan input) on synthesized "
         "edge-case databases, a proxy for warehouse scan work, not a "
         "billing measurement. Equivalence is adversarially tested, "
         "not formally proven._")

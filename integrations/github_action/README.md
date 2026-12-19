@@ -74,7 +74,7 @@ python integrations/github_action/samerows_pr_check.py \
 
 ## Honest limits
 
-Logical work is DuckDB intermediate rows on synthesized edge-case
+Logical work is DuckDB logical work (max of intermediate rows and rows_scanned scan input) on synthesized edge-case
 databases: a proxy for warehouse scan work, not a billing measurement.
 Equivalence is adversarially tested on synthesized data, not formally
 proven. Rewrites are DuckDB SQL; see `samerows/dialects.py` for

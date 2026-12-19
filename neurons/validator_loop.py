@@ -149,8 +149,9 @@ class ValidatorLoop:
                   allowed_tables: set[str],
                   blue_miners: list[MinerInfo],
                   red_miners: list[MinerInfo],
-                  block_hash: str,
+                  block_hash: str | None = None,
                   hidden_databases: list[list[str]] | None = None,
+                  block_hash_provider=None,
                   ) -> dict:
         machine = RoundStateMachine()
         errors: list[dict] = []
@@ -169,7 +170,13 @@ class ValidatorLoop:
                 errors.append({"role": "blue_commit", "uid": miner.uid,
                                "error": str(exc)[:300]})
 
-        # Seed only now exists: post-commit finalized block hash.
+        # Seed only now exists: provider invoked strictly AFTER
+        # BLUE_COMMIT closes, before BLUE_REVEAL.
+        if block_hash_provider is not None:
+            provided = block_hash_provider()
+            block_hash = provided[1] if isinstance(provided, tuple) else provided
+        if not block_hash:
+            raise ValueError("block_hash or block_hash_provider required")
         seed = derive_seed(block_hash, round_id)
         databases = hidden_databases or generate_databases(seed, count=3)
 
@@ -199,10 +206,9 @@ class ValidatorLoop:
                                "error": str(exc)[:300]})
 
         # Red commits against each revealed Blue target. One commit
-        # per Red miner per round: first revealed target it can break
-        # is the miner's choice; here each Red is offered targets in
-        # commit order until it commits a non-empty counterexample,
-        # else it commits against the first target with empty rows.
+        # per Red miner per round: every target is offered in commit
+        # order and the miner only commits when it reports found=True,
+        # so an honest first Blue never hides a buggy later Blue.
         machine.advance()  # RED_COMMIT
         red_by_uid = {m.uid: m for m in red_miners}
         targets = [(canonical_hash(b.sql), b) for b in blues]
@@ -218,13 +224,15 @@ class ValidatorLoop:
                         "target_sql": target.sql, "ddl": ddl,
                         "allowed_tables": sorted(allowed_tables),
                         "target_canonical_hash": target_hash})
+                    if not resp.get("found"):
+                        continue
                     machine.commit("red", miner.uid, resp["commit_hash"])
                     committed = True
                     break
                 except Exception as exc:
                     errors.append({"role": "red_commit", "uid": miner.uid,
                                    "error": str(exc)[:300]})
-                    break
+                    continue
             if not committed:
                 continue
 

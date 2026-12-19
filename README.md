@@ -43,8 +43,8 @@ index suggestions, no DDL from miners, ever.
   then Red breaks it with a one-row counterexample (a customer with no
   orders). Blue scores negative, Red earns a bounty, and Blue + Red
   combined net negative.
-- 99 tests pass (98 + 1 sr25519 test that skips without the chain
-  extra), including Layer 1-5 security, economics, sandbox, miner,
+- 104 tests pass (103 + 1 sr25519 test that skips without the chain
+  extra), including Layers 1-7 security, economics, sandbox, miner,
   auth and validator-loop regressions. Role-aware debt settlement:
   mechid 0 weights come only from adjusted Blue scores and mechid 1
   only from adjusted Red scores, credited to the exact earning UID,
@@ -106,16 +106,13 @@ reads live NetUID 746 state read-only and
 `scripts/run_live_round.py` runs one round (live only with --live
 plus SAMEROWS_DRY_RUN=false). Still honest limits: continuous
 unattended rounds against public miner endpoints are not running yet,
-and the Subtensor EVM escrow is phase 2, not built. Equivalence is adversarially tested plus
+and the Subtensor EVM escrow contract is written but undeployed
+(uncompiled, precompile ABIs to confirm via `btcli evm abi`).
+Revealed dual-mechanism weights captured at block 8697609:
+mechid 0 `{0: {1: 1.0}}`, mechid 1 `{0: {2: 1.0}}`
+(`docs/NETUID_746_SNAPSHOT.json`). Equivalence is adversarially tested plus
 Red-defended, not a formal proof. See `docs/LIMITATIONS.md` and
 `docs/INCENTIVE_DESIGN.md`.
-
-## Disclosure
-
-Built during the 2026 Bittensor Global Hackathon with AI assistance.
-Mechanism design, code and tests in this repository are new work for this
-hackathon. Assay (`assay-bittensor`) is a third-party testing tool used
-as a CI gate, not part of the subnet.
 
 ## Layers 6 and 7 (19 Dec 2026)
 
@@ -134,3 +131,11 @@ as a CI gate, not part of the subnet.
   (`contracts/SameRowsEscrow.sol`) that is NOT deployed; precompile
   addresses/ABIs must be confirmed via `btcli evm abi` first.
   GTM and mainnet economics: docs/GTM_AND_MAINNET.md.
+
+## Disclosure
+
+Built during the 2026 Bittensor Global Hackathon with AI assistance.
+Mechanism design, code and tests in this repository are new work for this
+hackathon. Assay (`assay-bittensor`) is a third-party testing tool used
+as a CI gate, not part of the subnet.
+

@@ -63,7 +63,8 @@ def main() -> int:
 
     blue_miners = _parse_miners(args.blue)
     red_miners = _parse_miners(args.red)
-    block_hash = args.block_hash
+    block_hash = args.block_hash or None
+    block_hash_provider = None
     if args.discover:
         reader = LiveChainReader(network=cfg["network"],
                                  netuid=cfg["netuid"])
@@ -73,8 +74,9 @@ def main() -> int:
         if not red_miners:
             red_miners = discovered
         if not block_hash:
-            _block, block_hash = reader.current_block()
-    if not block_hash:
+            # Fetched by ValidatorLoop only after BLUE_COMMIT closes.
+            block_hash_provider = reader.current_block
+    if not block_hash and block_hash_provider is None:
         block_hash = f"local-dry-run-{args.round_id}"
         print("no block hash supplied; using local placeholder seed "
               "(dry-run only, not chain evidence)", file=sys.stderr)
@@ -88,7 +90,8 @@ def main() -> int:
         state_path=args.state)
     receipt = loop.run_round(
         args.round_id, ORIGINAL_SQL, DDL, ALLOWED_TABLES,
-        blue_miners, red_miners, block_hash=block_hash)
+        blue_miners, red_miners, block_hash=block_hash,
+        block_hash_provider=block_hash_provider)
     print(json.dumps(receipt, indent=2, default=str))
     return 0
 

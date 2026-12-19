@@ -44,7 +44,12 @@ rewrite loses money.
   from post-commit block hash, persistent ledger, dual-mechanism
   weights, hash-chained signed receipts; btauth/1 sr25519 request
   auth; read-only smoke test and dry-run live-round scripts.
-- 99 tests passing (98 + 1 sr25519 test skipping without chain extra),
+- 104 tests passing (103 + 1 sr25519 test skipping without chain extra),
+  including Hypothesis properties; Assay naive 2/7 vs hardened 7/7
+  (docs/ASSAY_REPORT.md); multi-round 12-line simulation;
+  zero-PII gateway + GitHub PR Action; dialect hazard checker;
+  escrow written undeployed; GTM doc; revealed weights block 8697609
+  mechid 0 `{0: {1: 1.0}}`, mechid 1 `{0: {2: 1.0}}`.
   Assay 7/7 scenarios held wired to the real mechanism, 20-seed
   preregistered simulation 20/20 (docs/SIMULATION_PROOF.md).
 - Benchmark: 10 tasks, 3 schemas, all reported including 0.0% tasks;
@@ -61,7 +66,8 @@ Equivalence is adversarially tested on hidden databases and defended by
 the Red market. It is not a formal proof for general SQL. DuckDB logical
 work is a cost proxy; warehouse dialect transfer needs per-dialect
 validation before production use. Continuous unattended rounds against
-public miner endpoints and the Subtensor EVM escrow are not built yet.
+public miner endpoints are not running continuously yet; escrow is
+written but undeployed/uncompiled pending ABI confirmation.
 
 ## Disclosure
 Built during the 2026 Bittensor Global Hackathon with AI assistance.
@@ -80,7 +86,9 @@ is rejected before execution.
 Red submits one customer with no orders. Rows differ. Blue is slashed,
 Red earns the bounty, and Blue plus Red together lose money, so
 self-attack does not pay.
-2:20 Proof: 99 tests, Assay 7 of 7, 20-seed simulation 20/20,
+2:20 Proof: 104 tests, Assay naive 2/7 vs hardened 7/7, 20-seed
+simulation 20/20, revealed dual weights block 8697609, zero-PII PR
+Action and gateway,
 determinism check identical across five runs, benchmark numbers
 including the 0.0% tasks, live NetUID 746 dual mechanisms.
 2:45 Close: same rows, less work, break it if you can. Repo and testnet
@@ -98,4 +106,4 @@ Project Description (under 300 chars):
 Blue miners rewrite slow SQL for less deterministic logical work with exactly the same rows. Red miners earn bounties breaking rewrites with tiny counterexample databases. Only rewrites nobody can break earn; self-attack loses money.
 
 Anything else (under 300 chars):
-99 tests, Assay 7/7, simulation 20/20. Benchmark 10 tasks incl. 0.0% reported. Equivalence adversarially tested plus Red-defended, not formal proof. AI-assisted. NetUID 746 live: dual mechanisms, commit-reveal, miners UID 1/2, weights set.
+104 tests, Assay 7/7, simulation 20/20. Benchmark 10 tasks incl. 0.0% reported. Equivalence adversarially tested plus Red-defended, not formal proof. AI-assisted. NetUID 746 live: dual mechanisms, commit-reveal, miners UID 1/2, weights set.

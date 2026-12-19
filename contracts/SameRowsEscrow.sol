@@ -4,8 +4,9 @@ pragma solidity ^0.8.24;
 /// @title SameRowsEscrow
 /// @notice Minimal escrow for paid SameRows optimization jobs on the
 ///         Subtensor EVM (testnet chain 945 first). A payer locks a fee
-///         against a job's verification-receipt hash; a validator
-///         attests settlement by presenting the same hash; funds split
+///         against a job's query hash (known before work starts); a
+///         validator attests settlement supplying payee + receipt
+///         hash; funds split
 ///         between the payee (miner/optimizer), a buyback address and
 ///         a treasury address by basis points. If nobody settles
 ///         before the deadline, the payer reclaims the full amount.
@@ -49,9 +50,10 @@ contract SameRowsEscrow {
 
     struct Job {
         address payer;
-        address payee;
+        address payee; // set at settle time by the validator
         uint256 amount;
-        bytes32 receiptHash;
+        bytes32 queryHash; // locked at open: hash of SQL + schema DDL
+        bytes32 receiptHash; // set at settle time by the validator
         uint64 deadline;
         Status status;
     }
@@ -79,8 +81,7 @@ contract SameRowsEscrow {
     uint256 private _lock; // reentrancy guard: 1 = free, 2 = entered
 
     event JobLocked(bytes32 indexed jobId, address indexed payer,
-                    address indexed payee, uint256 amount,
-                    bytes32 receiptHash, uint64 deadline);
+                    uint256 amount, bytes32 queryHash, uint64 deadline);
     event JobSettled(bytes32 indexed jobId, address indexed payee,
                      uint256 payeeAmount, uint256 buybackAmount,
                      uint256 treasuryAmount, bytes32 receiptHash);
@@ -100,6 +101,8 @@ contract SameRowsEscrow {
     error JobExists();
     error JobNotLocked();
     error ReceiptMismatch();
+    error TimeoutTooShort();
+    error EmptyQueryHash();
     error DeadlineNotReached();
     error BadSplit();
     error TransferFailed();
@@ -181,55 +184,57 @@ contract SameRowsEscrow {
 
     // --- money path ------------------------------------------------------
 
-    /// @notice Open a job by locking its fee. `jobId` is caller-chosen
-    ///         and single-use; `receiptHash` is the SameRows
-    ///         verification receipt hash (sha256 digest as bytes32) the
-    ///         validator must present back to settle.
-    function open(bytes32 jobId, address payee, bytes32 receiptHash,
+    /// @notice Open a job by locking its fee against `queryHash`
+    ///         (hash of the SQL + schema DDL, known before work
+    ///         starts). Payee and receipt hash do not exist yet;
+    ///         the validator supplies both at settle time.
+    function open(bytes32 jobId, bytes32 queryHash,
                   uint64 timeoutSeconds) external payable nonReentrant {
-        _open(jobId, payee, receiptHash, timeoutSeconds);
+        _open(jobId, queryHash, timeoutSeconds);
     }
 
     /// @notice Alias for open().
-    function lock(bytes32 jobId, address payee, bytes32 receiptHash,
+    function lock(bytes32 jobId, bytes32 queryHash,
                   uint64 timeoutSeconds) external payable nonReentrant {
-        _open(jobId, payee, receiptHash, timeoutSeconds);
+        _open(jobId, queryHash, timeoutSeconds);
     }
 
-    function _open(bytes32 jobId, address payee, bytes32 receiptHash,
+    function _open(bytes32 jobId, bytes32 queryHash,
                    uint64 timeoutSeconds) internal {
-        if (payee == address(0)) revert ZeroAddress();
+        if (queryHash == bytes32(0)) revert EmptyQueryHash();
+        if (timeoutSeconds < 60) revert TimeoutTooShort();
         if (msg.value == 0) revert ZeroAmount();
         if (jobs[jobId].status != Status.None) revert JobExists();
         uint64 deadline = uint64(block.timestamp) + timeoutSeconds;
         jobs[jobId] = Job({
             payer: msg.sender,
-            payee: payee,
+            payee: address(0),
             amount: msg.value,
-            receiptHash: receiptHash,
+            queryHash: queryHash,
+            receiptHash: bytes32(0),
             deadline: deadline,
             status: Status.Locked
         });
-        emit JobLocked(jobId, msg.sender, payee, msg.value,
-                       receiptHash, deadline);
+        emit JobLocked(jobId, msg.sender, msg.value, queryHash, deadline);
     }
 
-    /// @notice Validator attestation: settle a locked job by presenting
-    ///         the receipt hash locked with it. Splits the fee between
-    ///         payee, buyback and treasury. The contract checks hash
-    ///         equality only; whether the receipt represents a truly
-    ///         verified rewrite is the validator's attestation, made
-    ///         off-chain by the SameRows validator set.
-    function settle(bytes32 jobId, bytes32 receiptHash)
+    /// @notice Validator attestation: settle a locked job, supplying
+    ///         the winning payee and the verification receipt hash.
+    ///         Splits the fee between payee, buyback and treasury.
+    ///         Whether the receipt represents a truly verified
+    ///         rewrite is the validator's off-chain attestation.
+    function settle(bytes32 jobId, address payee, bytes32 receiptHash)
         external onlyValidator nonReentrant {
         Job storage job = jobs[jobId];
         if (job.status != Status.Locked) revert JobNotLocked();
-        if (receiptHash != job.receiptHash) revert ReceiptMismatch();
+        if (payee == address(0)) revert ZeroAddress();
+        if (receiptHash == bytes32(0)) revert ReceiptMismatch();
 
         uint256 amount = job.amount;
-        address payee = job.payee;
         job.status = Status.Settled; // effects before interactions
         job.amount = 0;
+        job.payee = payee;
+        job.receiptHash = receiptHash;
 
         uint256 treasuryAmount = (amount * treasuryBps) / 10_000;
         uint256 buybackAmount = (amount * buybackBps) / 10_000;
