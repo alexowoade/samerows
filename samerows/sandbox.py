@@ -108,13 +108,20 @@ def commit_hash(uid: int, salt: str, payload: str) -> str:
     return hashlib.sha256(f"{uid}:{salt}:{payload}".encode()).hexdigest()
 
 
-def run_query(setup: list[str], sql: str, timeout_s: float = 2.0) -> dict:
-    """Run one query in a disposable worker. Returns rows + logical work,
-    or {"error": ...} including on timeout."""
+def run_query(setup: list[str], sql: str, timeout_s: float = 2.0,
+              rows_by_table: dict | None = None,
+              allowed_tables: set[str] | None = None) -> dict:
+    """Run one query in a disposable worker. Returns rows + schema +
+    logical work, or {"error": ...} including on timeout. Counterexample
+    rows travel structurally in rows_by_table, never as SQL text."""
     try:
         proc = subprocess.run(
             [sys.executable, "-m", "samerows.worker"],
-            input=json.dumps({"setup": setup, "sql": sql}),
+            input=json.dumps({
+                "setup": setup, "sql": sql,
+                "rows_by_table": rows_by_table or {},
+                "allowed_tables": sorted(allowed_tables or []),
+            }),
             capture_output=True,
             text=True,
             timeout=timeout_s,
@@ -156,6 +163,8 @@ def evaluate_rewrite(
             return EvalResult(False, f"original_error_db_{idx}: {orig['error']}", canonical_hash=digest)
         if "error" in cand:
             return EvalResult(False, f"candidate_error_db_{idx}: {cand['error']}", canonical_hash=digest)
+        if orig.get("schema") != cand.get("schema"):
+            return EvalResult(False, f"schema_mismatch_db_{idx}", canonical_hash=digest)
         if not _rows_equal(orig["rows"], cand["rows"], ordered):
             return EvalResult(False, f"result_mismatch_db_{idx}", canonical_hash=digest)
         total_work += int(cand["logical_work"])
@@ -181,6 +190,7 @@ def check_counterexample(
     setup: list[str],
     allowed_tables: set[str],
     timeout_s: float = 2.0,
+    rows_by_table: dict | None = None,
 ) -> tuple[bool, str]:
     """True only if the candidate is valid SQL and returns different rows
     than the original on this database. Schema-constraint validity of the
@@ -191,12 +201,16 @@ def check_counterexample(
         return False, reason
     original_tree = sqlglot.parse_one(original_sql, read="duckdb")
     ordered = original_tree.args.get("order") is not None
-    orig = run_query(setup, original_sql, timeout_s)
-    cand = run_query(setup, candidate_sql, timeout_s)
+    orig = run_query(setup, original_sql, timeout_s,
+                     rows_by_table=rows_by_table, allowed_tables=allowed_tables)
+    cand = run_query(setup, candidate_sql, timeout_s,
+                     rows_by_table=rows_by_table, allowed_tables=allowed_tables)
     if "error" in orig:
         return False, f"original_error: {orig['error']}"
     if "error" in cand:
         return True, f"candidate_error: {cand['error']}"
+    if orig.get("schema") != cand.get("schema"):
+        return True, "schema_differ"
     if _rows_equal(orig["rows"], cand["rows"], ordered):
         return False, "rows_match_not_a_counterexample"
     return True, "rows_differ"

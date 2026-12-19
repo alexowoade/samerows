@@ -25,7 +25,10 @@ def test_echo_earns_zero():
         [BlueSubmission(1, ORIGINAL_SQL, 1)], [], ALLOWED_TABLES,
     )
     assert result.scores[1] == 0.0
-    assert result.weights == {}
+    # Empty round routes everything to the burn UID, never {}.
+    assert result.weights == {0: 1.0}
+    assert result.blue_weights == {0: 1.0}
+    assert result.red_weights == {0: 1.0}
 
 
 def test_red_breaks_buggy_and_self_attack_loses():

@@ -21,7 +21,11 @@ rewrite loses money.
 - GitHub: https://github.com/alexowoade/samerows
 - Demo video: TO ADD
 - Testnet NetUID: 746 (Finney testnet, registered 19 Dec 2026 block
-  8696671, tx 8696671-0006, activated extrinsic 8696937-0006)
+  8696671, tx 8696671-0006, activated extrinsic 8696937-0006; dual
+  mechanisms mechid 0 Blue / mechid 1 Red extrinsic 8697044-0006,
+  commit-reveal on, identity extrinsic 8697073-0006, Blue UID 1 and
+  Red UID 2 on separate coldkeys, weight rows extrinsics 8697130-0006
+  and 8697134-0006)
 
 ## What is built
 - Allowlist SQL sandbox: only validator-owned tables and approved
@@ -81,7 +85,7 @@ Project Description (under 300 chars):
 Blue miners rewrite slow SQL for less deterministic logical work with exactly the same rows. Red miners earn bounties breaking rewrites with tiny counterexample databases. Only rewrites nobody can break earn; self-attack loses money.
 
 Anything else (under 300 chars):
-19 tests passing, Assay 7/7 held. Benchmark logical-work cuts: 31.6%, 95.1%, 1.0% across three tasks, all reported. Equivalence is adversarially tested plus Red-defended, not claimed as formal proof. Built with AI assistance. Testnet NetUID 746 live and activated.
+19 tests passing, Assay 7/7. Benchmark cuts 31.6%, 95.1%, 1.0%, all reported. Equivalence is adversarially tested plus Red-defended, not formal proof. Built with AI assistance. NetUID 746 live: dual mechanisms, commit-reveal, miners UID 1/2, weights set.
 
 ## Checkpoint 2 Typeform answers (filled 19 Dec 2026, not submitted)
 
@@ -92,7 +96,7 @@ If the browser tab closes, refill with exactly these answers:
 2. Project Name: SameRows
 3. Telegram: @alexowoade
 4. Email: alexowoade@gmail.com
-5. Project Description: Blue miners rewrite slow SQL for less deterministic logical work with exactly the same rows. Red miners earn bounties breaking rewrites with tiny counterexample databases. Only rewrites nobody can break earn; self-attack loses money. Prototype status: working local prototype, 19 tests passing, Assay 7/7 held, FastAPI miner and validator neurons, benchmark logical-work cuts 31.6%, 95.1%, 1.0% across three tasks. Bittensor integration: btcli 11.3.15 verified, chain adapter wraps bt.set_weights with dry-run default. Live on Finney testnet as NetUID 746, registered 19 Dec 2026 block 8696671 (tx 8696671-0006) and activated (extrinsic 8696937-0006); max_allowed_uids set to 128 for dual Blue/Red mechanisms.
+5. Project Description: Blue miners rewrite slow SQL for less deterministic logical work with exactly the same rows. Red miners earn bounties breaking rewrites with tiny counterexample databases. Only rewrites nobody can break earn; self-attack loses money. Prototype status: working local prototype, 19 tests passing, Assay 7/7 held, FastAPI miner and validator neurons, benchmark logical-work cuts 31.6%, 95.1%, 1.0% across three tasks. Bittensor integration: btcli 11.3.15 verified, chain adapter wraps bt.set_weights with dry-run default. Live on Finney testnet as NetUID 746, registered 19 Dec 2026 block 8696671 (tx 8696671-0006) and activated (extrinsic 8696937-0006); max_allowed_uids 128, native dual mechanisms live (mechid 0 Blue, mechid 1 Red, equal 50/50, extrinsic 8697044-0006), commit-reveal weights on, subnet identity on chain (extrinsic 8697073-0006), UID 0 validator, Blue UID 1 and Red UID 2 registered from separate non-owner coldkeys, validator weight rows committed on both mechanisms (extrinsics 8697130-0006 and 8697134-0006). Code public on GitHub commit 1f1c12c. Not yet: continuous rounds, EVM escrow (phase 2).
 6. Selected Track: Build a Subnet
 7. GitHub: https://github.com/alexowoade/samerows
 8. Demo/Pitch Video Link (First Draft): TO ADD after Alex approves video

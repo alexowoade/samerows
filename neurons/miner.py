@@ -32,7 +32,7 @@ class RedTask(BaseModel):
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "service": "samerows-miner", "chain": "not_connected"}
+    return {"status": "ok", "service": "samerows-miner", "chain": "finney_testnet", "netuid": 746}
 
 
 @app.post("/blue/rewrite")
@@ -76,9 +76,9 @@ def red_counterexample(task: RedTask) -> dict:
     if not _original_keeps_empty_side(task.original_sql):
         return empty
     rows = {"customers": [[1, "region_x"]], "orders": []}
-    setup = list(task.ddl) + ["INSERT INTO customers VALUES (1, 'region_x')"]
     is_break, _reason = check_counterexample(
-        task.original_sql, task.target_sql, setup, allowed
+        task.original_sql, task.target_sql, list(task.ddl), allowed,
+        rows_by_table=rows,
     )
     if not is_break:
         return empty

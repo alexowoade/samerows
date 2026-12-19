@@ -30,20 +30,31 @@ schema DDL, statistics and SQL leave the customer boundary, never row data.
 For a valid, non-duplicate Blue rewrite with logical work `W` against
 baseline `B`:
 
-- Provisional reward `R = max(0, (B - W) / B)`. Echoing the original or
-  failing to beat the standing best earns exactly zero.
+- Provisional reward `R = max(0, (B - W) / B)`, paid only when
+  `R >= MIN_SAVING_FLOOR = 0.05`. Echoing the original, failing to beat
+  the standing best, or saving under 5% earns exactly zero. Only
+  unbroken surviving rewrites lower the standing-best ratchet, which
+  `score_round` returns as `new_standing_best_work`.
 - If no Red breaks it: Blue score `= R`.
 - If a Red breaks it: Blue score `= -0.5R` as reward debt, first valid
   Red earns bounty `= 0.4R`.
-- Self-falsification nets `-0.5R + 0.4R = -0.1R`, before registration
-  costs. Attacking your own rewrite loses money by construction.
+- Self-falsification nets `-0.5R + 0.4R = -0.1R` in raw scores, and
+  also loses in actual emission terms (burn-sink weights below),
+  before registration costs.
 - Duplicate canonical AST hashes earn zero after the earliest commit.
   Duplicate counterexamples earn zero after the earliest commit.
-- One coldkey can have only one earning hotkey per round, so Sybil farms
-  cannot multiply earnings with distinct payloads.
-- Positive scores normalize to weights summing to 1. Negative scores
-  cannot be expressed as on-chain weights, so they are carried as reward
-  debt that offsets future earnings before any weight is set.
+- One coldkey can have only one earning hotkey per round, enforced
+  inside `score_round` from metagraph-supplied coldkeys (never
+  self-reported), so Sybil farms cannot multiply earnings.
+- Weights are capped proportional to score, never normalized up to 1:
+  weight `= score / max(1, total positive)`, and the unallocated
+  remainder routes to the burn UID 0 on both mechanisms. A lone small
+  Red bounty keeps only its bounty share of mechid 1 instead of
+  capturing the whole Red pool; an empty round is `{0: 1.0}`, never
+  an empty weight row. Negative scores cannot be expressed as on-chain
+  weights, so they are carried as reward debt keyed by coldkey
+  (hotkey rotation under the same coldkey does not whitewash it),
+  persisted to a JSON ledger file with an append-only audit log.
 
 ## Equivalence, stated honestly
 
@@ -68,8 +79,10 @@ cap. Same input, same score, on every validator.
 | Echo original query | Beats-baseline floor, earns zero |
 | Cosmetic clone farm | Canonical AST dedup, earliest commit only |
 | Copy after reveal | Commit-reveal for Blue and Red |
-| Self-falsification | Slash 0.5R exceeds bounty 0.4R, net negative |
-| Impossible counterexample | Built from declared DDL, constraint violations fail |
+| Self-falsification | Slash 0.5R exceeds bounty 0.4R; burn-sink capped weights keep a lone break from capturing the Red pool |
+| Impossible counterexample | Rows loaded structurally under declared DDL via parameterized inserts; table allowlist, column counts, finite values, constraint violations fail |
+| Schema-swap on empty results | Exact column name + SQL type equality alongside typed rows |
+| Commit-griefing | Commit-reveal state machine; hash-mismatch reveals rejected, non-reveal debt penalty |
 | Validator DoS | Allowlist SQL, timeout worker, row and size caps |
 | Sybil hotkeys | One earning hotkey per coldkey per round |
 | Weight copying | Commit-reveal weights, deterministic receipts |
@@ -86,9 +99,12 @@ cap. Same input, same score, on every validator.
 
 ## Native dual mechanisms
 
-mechid 0 pays Blue optimizers, mechid 1 pays Red falsifiers, equal
-50/50 emission split set live on testnet. Slash stays as reward debt
-inside the Blue mechanism; bounty is paid from the Red mechanism.
-With equal splits, self-falsification still nets negative: the Blue
-side loses 0.5R of future Blue earnings while the Red side gains
-0.4R of Red earnings, and both mechanisms draw on equal emission.
+mechid 0 pays Blue optimizers, mechid 1 pays Red falsifiers. The
+on-chain split is currently equal 50/50 (set live 19 Dec 2026,
+extrinsic 8697044-0006). With burn-sink capped weights, a lone break
+with bounty 0.4R captures only that fraction of the Red pool, so
+self-falsification loses in emission terms even at 50/50. Recommended
+owner action, pending Alex running it on his terminal: move the split
+to 80% Blue / 20% Red so Red bounties are bounded further below Blue
+slashes in emitted alpha. Not yet changed on chain; this document does
+not claim it.

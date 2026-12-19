@@ -2,7 +2,7 @@
 
 **Same rows. Less work. Break it if you can.**
 
-SameRows is a Bittensor Track 1 subnet design where two miner roles compete:
+SameRows is a Bittensor Track 1 subnet (Finney testnet NetUID 746) where two miner roles compete:
 
 - **Blue Optimizers** rewrite slow analytical SQL to reduce deterministic
   logical work while returning exactly the same rows.
@@ -33,13 +33,15 @@ index suggestions, no DDL from miners, ever.
 - Benchmark (all tasks reported, including the weak one):
   - Correlated subquery to pre-aggregation: 23402 -> 16000 (31.6% less)
   - Redundant self-join elimination: 410210 -> 20210 (95.1% less)
-  - UNION ALL to single pass: 20430 -> 20220 (1.0% less, DuckDB already
-    optimizes this, which is exactly why miners must find structural wins)
+  - UNION ALL to single pass: 20430 -> 25220 (-23.4%, the single-pass
+    rewrite is worse once its paid/open filter is kept; reported
+    honestly, miners must find structural wins, not this one)
 - Demo round: the buggy inner-join rewrite passes the hidden database,
   then Red breaks it with a one-row counterexample (a customer with no
   orders). Blue scores negative, Red earns a bounty, and Blue + Red
   combined net negative.
-- 19 tests pass. Assay: all 7 scenarios HELD.
+- 31 tests pass, including Layer 1+2 security and dual-mechanism
+  economics regressions. Assay: all 7 scenarios HELD.
 - Miner and validator neurons run locally as FastAPI services. The Blue
   miner is a small rule engine (redundant self-join elimination, DISTINCT
   removal with GROUP BY, OR-equalities to IN) with an honest echo
@@ -50,8 +52,11 @@ index suggestions, no DDL from miners, ever.
 - Hidden databases are generated deterministically from a seed: empty
   tables, edge cases, and skewed random data. Same seed, same databases
   on every validator.
-- Reward debt ledger: a broken Blue's slash carries forward and offsets
-  future positive scores before any weight is set.
+- Reward debt ledger: a broken Blue's slash carries forward, keyed by
+  coldkey and persisted with an audit log, and offsets future positive
+  scores before any weight is set. Weights are capped proportional to
+  score with the remainder burned to UID 0, so a lone Red break cannot
+  capture the whole Red emission pool.
 
 Run it:
 
@@ -68,12 +73,22 @@ PYTHONPATH=. uvicorn neurons.validator:app --port 8092
 
 ## Honest status
 
-Local prototype only. Neurons run locally and make no chain calls: the
-chain adapter in `neurons/chain.py` is a stub that raises
-NotImplementedError until the Bittensor v11 SDK surface is verified. No
-testnet NetUID yet, no wallet created, nothing registered or submitted.
-Testnet deployment and the checkpoint submission are the next steps. See
-`docs/TESTNET_RUNBOOK.md` and `docs/INCENTIVE_DESIGN.md`.
+Live on Finney testnet as **NetUID 746**, registered 19 Dec 2026 at
+block 8696671 (tx 8696671-0006) and activated (extrinsic 8696937-0006).
+Mainnet-grade testnet configuration, all proven with extrinsics:
+max_allowed_uids 128, native dual mechanisms live (mechid 0 Blue,
+mechid 1 Red, equal 50/50 split, extrinsic 8697044-0006),
+commit-reveal weights on, subnet identity set on chain (extrinsic
+8697073-0006), UID 0 validator, UID 1 Blue miner and UID 2 Red miner
+registered from separate non-owner coldkeys, and validator weight rows
+committed on both mechanisms (mechid 0 extrinsic 8697130-0006, mechid 1
+extrinsic 8697134-0006). Full log in `docs/TESTNET_RUNBOOK.md`.
+
+Still honest limits: miner and validator neurons run locally as FastAPI
+services, continuous rounds are not running yet, and the Subtensor EVM
+escrow is phase 2, not built. Equivalence is adversarially tested plus
+Red-defended, not a formal proof. See `docs/LIMITATIONS.md` and
+`docs/INCENTIVE_DESIGN.md`.
 
 ## Disclosure
 

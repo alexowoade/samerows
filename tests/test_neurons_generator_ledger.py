@@ -99,14 +99,19 @@ def test_validator_scores_round_and_returns_debt():
     assert resp.status_code == 200
     assert body["scores"]["2"] < 0
     assert body["adjusted_scores"]["2"] == 0.0
-    assert float(body["debt"]["2"]) > 0
-    assert set(body["weights"]) == {"1", "9"}
-    assert set(body["blue_weights_mechid_0"]) == {"1"}
-    assert set(body["red_weights_mechid_1"]) == {"9"}
+    assert float(body["debt"]["uid:2"]) > 0
+    # Capped weights: earners keep proportional shares, burn UID takes
+    # the remainder on the combined view and both mechanisms.
+    assert set(body["weights"]) == {"0", "1", "9"}
+    assert set(body["blue_weights_mechid_0"]) == {"0", "1"}
+    assert set(body["red_weights_mechid_1"]) == {"0", "9"}
+    assert body["red_weights_mechid_1"]["9"] < 0.5
+    assert abs(sum(body["red_weights_mechid_1"].values()) - 1.0) < 1e-9
 
 
 def test_chain_adapter_guards():
-    # No NetUID yet: refuses, and the validator endpoint reports 501.
+    # No NetUID configured: adapter refuses. Validator defaults to the
+    # live NetUID 746 and dry-runs, touching no chain.
     adapter = ChainAdapter()
     for call in (adapter.register_subnet, lambda: adapter.set_weights({1: 1.0})):
         try:
@@ -115,7 +120,9 @@ def test_chain_adapter_guards():
         except NotImplementedError:
             pass
     resp = validator.post("/chain/set-weights", json={"weights": {"1": 1.0}, "mechid": 1})
-    assert resp.status_code == 501
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "dry_run"
+    assert resp.json()["result"]["netuid"] == 746
     # With a NetUID, dry-run is the default and touches no chain.
     dry = ChainAdapter(netuid=999).set_weights({1: 0.7, 2: 0.3, 3: 0.0})
     assert dry["dry_run"] is True and dry["weights"] == {1: 0.7, 2: 0.3}
@@ -158,7 +165,9 @@ def test_ledger_offsets_future_rewards():
     assert abs(adjusted[2] - 0.14) < 1e-9
     assert ledger.debt == {}
     weights = RewardDebtLedger.weights_from(adjusted)
-    assert weights == {2: 1.0}
+    # Capped, not normalized up: 0.14 share, remainder burns.
+    assert abs(weights[2] - 0.14) < 1e-9
+    assert abs(weights[0] - 0.86) < 1e-9
 
 
 def test_ledger_carries_across_rounds_in_mechanism():
@@ -169,8 +178,8 @@ def test_ledger_carries_across_rounds_in_mechanism():
         [RedSubmission(9, canonical_hash(BUGGY_REWRITE), COUNTEREXAMPLE_ROWS, 1)],
         ALLOWED_TABLES, ledger=ledger,
     )
-    assert ledger.debt.get(2, 0) > 0
-    debt_before = ledger.debt[2]
+    assert ledger.debt.get("uid:2", 0) > 0
+    debt_before = ledger.debt["uid:2"]
     result = score_round(
         ORIGINAL_SQL, DDL, HIDDEN_DATABASES,
         [BlueSubmission(2, GOOD_REWRITE, 1)], [],
@@ -178,4 +187,4 @@ def test_ledger_carries_across_rounds_in_mechanism():
     )
     # Positive score first repays debt, so adjusted is smaller than raw.
     assert result.adjusted_scores[2] < result.scores[2]
-    assert ledger.debt.get(2, 0) < debt_before
+    assert ledger.debt.get("uid:2", 0) < debt_before

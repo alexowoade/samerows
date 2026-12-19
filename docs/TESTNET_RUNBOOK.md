@@ -114,3 +114,9 @@ the vertical. Order matters; each live step only on Alex's word.
 - 19 Dec 2026: validator weight rows committed live. Mechid 0
   (Blue) UID 1 weight 1.0, extrinsic 8697130-0006. Mechid 1 (Red)
   UID 2 weight 1.0, extrinsic 8697134-0006. Reveal round 34969760.
+- 19 Dec 2026: Layers 1+2 implemented in code (security fixes,
+  burn-sink capped weights, saving floor, ratchet, coldkey cap/debt,
+  commit-reveal state machine). No chain change. Pending owner
+  action for Alex on his PC: consider mechanism split 80/20
+  (Blue/Red) via btcli hparams mechanisms emissions; verify exact
+  command form with --help first. Current live split stays 50/50.

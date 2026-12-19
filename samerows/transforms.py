@@ -100,14 +100,38 @@ def redundant_self_join_elimination(tree) -> bool:
     return False
 
 
+def _norm_expr(node) -> str:
+    return node.sql(dialect="duckdb", normalize=True)
+
+
 def distinct_removal_with_group_by(tree) -> bool:
-    """SELECT DISTINCT ... GROUP BY ... : grouping already yields one row
-    per group, so DISTINCT is redundant."""
+    """Strip DISTINCT only when the projection is unique per group.
+
+    Safe iff every GROUP BY key appears among the non-aggregate projected
+    expressions (aggregates are constant per group). Counterexample that
+    must NOT fire: SELECT DISTINCT region FROM customers
+    GROUP BY region, id -- grouping is finer than the projection, so
+    DISTINCT is doing real deduplication.
+    """
     if not isinstance(tree, exp.Select):
         return False
     if tree.args.get("distinct") is None:
         return False
-    if tree.args.get("group") is None:
+    group = tree.args.get("group")
+    if group is None:
+        return False
+    group_keys = {_norm_expr(e) for e in group.expressions}
+    if not group_keys:
+        return False
+    projected = set()
+    for proj in tree.expressions:
+        inner = proj.this if isinstance(proj, exp.Alias) else proj
+        if isinstance(inner, exp.Star):
+            return False
+        if isinstance(inner, exp.AggFunc):
+            continue
+        projected.add(_norm_expr(inner))
+    if not group_keys.issubset(projected):
         return False
     tree.set("distinct", None)
     return True

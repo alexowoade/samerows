@@ -42,6 +42,7 @@ TASKS = [
         """
         SELECT c.region, o.status, SUM(o.amount) AS total
         FROM customers c JOIN orders o ON o.customer_id = c.id
+        WHERE o.status IN ('paid', 'open')
         GROUP BY c.region, o.status
         """,
     ),

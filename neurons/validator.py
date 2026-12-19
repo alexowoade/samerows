@@ -1,13 +1,15 @@
-"""Validator service (local only, no chain calls).
+"""Validator service for SameRows NetUID 746 (Finney testnet, live).
 
 Runs samerows.mechanism.score_round over submitted Blue/Red payloads and
-returns receipts, raw scores, debt-adjusted scores, weights and the
-updated reward debt ledger. Setting weights on chain goes through
-neurons.chain.ChainAdapter, which is an honest stub until the Bittensor
-v11 SDK surface is verified.
+returns receipts, separate Blue/Red scores, debt-adjusted scores, capped
+dual-mechanism weights with burn-UID remainder, the standing-best ratchet
+and the updated coldkey-keyed reward debt ledger. Chain weight setting
+goes through ChainAdapter, dry-run unless explicitly disabled.
 Run: uvicorn neurons.validator:app --port 8092
 """
 from __future__ import annotations
+
+import os
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
@@ -18,13 +20,15 @@ from samerows.ledger import RewardDebtLedger
 from samerows.mechanism import BlueSubmission, RedSubmission, score_round
 
 app = FastAPI(title="SameRows validator", version="0.2.0")
-chain = ChainAdapter(network="test", netuid=None)
+chain = ChainAdapter(network=os.environ.get("SAMEROWS_NETWORK", "test"),
+                     netuid=int(os.environ.get("SAMEROWS_NETUID", "746")))
 
 
 class BluePayload(BaseModel):
     uid: int
     sql: str
     commit_order: int
+    coldkey: str = ""
 
 
 class RedPayload(BaseModel):
@@ -32,6 +36,7 @@ class RedPayload(BaseModel):
     target_canonical_hash: str
     rows_by_table: dict[str, list[list]]
     commit_order: int
+    coldkey: str = ""
 
 
 class RoundPayload(BaseModel):
@@ -48,7 +53,7 @@ class RoundPayload(BaseModel):
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "samerows-validator",
-            "chain": "not_connected", "netuid": None}
+            "chain": "finney_testnet_dry_run", "netuid": chain.netuid}
 
 
 @app.post("/round/score")
@@ -58,9 +63,9 @@ def score(payload: RoundPayload) -> dict:
         payload.original_sql,
         payload.ddl,
         payload.hidden_databases,
-        [BlueSubmission(b.uid, b.sql, b.commit_order) for b in payload.blues],
+        [BlueSubmission(b.uid, b.sql, b.commit_order, b.coldkey) for b in payload.blues],
         [RedSubmission(r.uid, r.target_canonical_hash, r.rows_by_table,
-                       r.commit_order) for r in payload.reds],
+                       r.commit_order, r.coldkey) for r in payload.reds],
         {t.lower() for t in payload.allowed_tables},
         standing_best_work=payload.standing_best_work,
         ledger=ledger,
@@ -68,6 +73,9 @@ def score(payload: RoundPayload) -> dict:
     return {
         "receipts": result.receipts,
         "scores": {str(k): v for k, v in result.scores.items()},
+        "blue_scores": {str(k): v for k, v in result.blue_scores.items()},
+        "red_scores": {str(k): v for k, v in result.red_scores.items()},
+        "new_standing_best_work": result.new_standing_best_work,
         "adjusted_scores": {str(k): v for k, v in result.adjusted_scores.items()},
         "weights": {str(k): v for k, v in result.weights.items()},
         "blue_weights_mechid_0": {str(k): v for k, v in result.blue_weights.items()},
@@ -79,13 +87,16 @@ def score(payload: RoundPayload) -> dict:
 class WeightsPayload(BaseModel):
     weights: dict[str, float]
     mechid: int = 0
+    dry_run: bool = True
 
 
 @app.post("/chain/set-weights")
 def set_weights(payload: WeightsPayload):
     try:
-        chain.set_weights({int(k): v for k, v in payload.weights.items()},
-                          mechid=payload.mechid)
-    except NotImplementedError as exc:
+        outcome = chain.set_weights(
+            {int(k): v for k, v in payload.weights.items()},
+            mechid=payload.mechid, dry_run=payload.dry_run)
+    except (NotImplementedError, PermissionError) as exc:
         return JSONResponse(status_code=501, content={"error": str(exc)})
-    return {"status": "submitted"}
+    return {"status": "dry_run" if outcome.get("dry_run") else "submitted",
+            "result": {str(k): v for k, v in outcome.items()}}
