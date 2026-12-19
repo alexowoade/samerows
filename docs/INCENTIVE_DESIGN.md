@@ -83,3 +83,12 @@ cap. Same input, same score, on every validator.
 - Equivalence is adversarially tested, not formally proven.
 - Red bounties only work if challenge windows are long enough for Reds
   to search. Window length is a governed parameter, tuned on testnet.
+
+## Native dual mechanisms
+
+mechid 0 pays Blue optimizers, mechid 1 pays Red falsifiers, equal
+50/50 emission split set live on testnet. Slash stays as reward debt
+inside the Blue mechanism; bounty is paid from the Red mechanism.
+With equal splits, self-falsification still nets negative: the Blue
+side loses 0.5R of future Blue earnings while the Red side gains
+0.4R of Red earnings, and both mechanisms draw on equal emission.

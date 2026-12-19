@@ -36,27 +36,29 @@ class ChainAdapter:
             "btcli subnets create, then btcli hparams start"
         )
 
-    def set_weights(self, weights: dict[int, float], dry_run: bool = True) -> dict:
+    def set_weights(self, weights: dict[int, float], dry_run: bool = True, mechid: int = 0) -> dict:
         if self.netuid is None:
             raise NotImplementedError(
                 "no NetUID configured yet: register the testnet subnet first"
             )
         if self.network != "test" and not self.allow_mainnet:
             raise PermissionError("refusing non-testnet weights without allow_mainnet")
+        if mechid not in (0, 1):
+            raise ValueError("mechid must be 0 (Blue) or 1 (Red)")
         clean = {int(uid): float(w) for uid, w in weights.items() if w > 0}
         if not clean:
             raise ValueError("no positive weights to set")
         if dry_run:
             return {"dry_run": True, "network": self.network,
-                    "netuid": self.netuid, "weights": clean}
+                    "netuid": self.netuid, "mechid": mechid, "weights": clean}
         import bittensor as bt  # optional dependency, requirements-chain.txt
 
         result = bt.set_weights(
-            self.netuid, clean,
+            self.netuid, clean, mechid=mechid,
             wallet=self.wallet, hotkey=self.hotkey, network=self.network,
         )
         return {"dry_run": False, "network": self.network,
-                "netuid": self.netuid, "weights": clean,
+                "netuid": self.netuid, "mechid": mechid, "weights": clean,
                 "result": str(result)}
 
     def sign_request(self, payload: bytes) -> bytes:

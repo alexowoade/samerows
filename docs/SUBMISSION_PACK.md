@@ -1,4 +1,4 @@
-# SameRows Submission Pack (draft, update NetUID and video before submitting)
+# SameRows Submission Pack (draft, update video before submitting)
 
 ## Name
 SameRows
@@ -20,7 +20,8 @@ rewrite loses money.
 ## Links
 - GitHub: https://github.com/alexowoade/samerows
 - Demo video: TO ADD
-- Testnet NetUID: TO ADD (never submit claiming one we do not have)
+- Testnet NetUID: 746 (Finney testnet, registered 19 Dec 2026 block
+  8696671, tx 8696671-0006, activated extrinsic 8696937-0006)
 
 ## What is built
 - Allowlist SQL sandbox: only validator-owned tables and approved
@@ -80,4 +81,18 @@ Project Description (under 300 chars):
 Blue miners rewrite slow SQL for less deterministic logical work with exactly the same rows. Red miners earn bounties breaking rewrites with tiny counterexample databases. Only rewrites nobody can break earn; self-attack loses money.
 
 Anything else (under 300 chars):
-19 tests passing, Assay 7/7 held. Benchmark logical-work cuts: 31.6%, 95.1%, 1.0% across three tasks, all reported. Equivalence is adversarially tested plus Red-defended, not claimed as formal proof. Built with AI assistance.
+19 tests passing, Assay 7/7 held. Benchmark logical-work cuts: 31.6%, 95.1%, 1.0% across three tasks, all reported. Equivalence is adversarially tested plus Red-defended, not claimed as formal proof. Built with AI assistance. Testnet NetUID 746 live and activated.
+
+## Checkpoint 2 Typeform answers (filled 19 Dec 2026, not submitted)
+
+Form: https://xsxo494365r.typeform.com/to/tUCKuQgw
+Deadline: 22 Dec 2026 16:59 WAT. Video link still required.
+If the browser tab closes, refill with exactly these answers:
+1. Your Name: Alex Owoade
+2. Project Name: SameRows
+3. Telegram: @alexowoade
+4. Email: alexowoade@gmail.com
+5. Project Description: Blue miners rewrite slow SQL for less deterministic logical work with exactly the same rows. Red miners earn bounties breaking rewrites with tiny counterexample databases. Only rewrites nobody can break earn; self-attack loses money. Prototype status: working local prototype, 19 tests passing, Assay 7/7 held, FastAPI miner and validator neurons, benchmark logical-work cuts 31.6%, 95.1%, 1.0% across three tasks. Bittensor integration: btcli 11.3.15 verified, chain adapter wraps bt.set_weights with dry-run default. Live on Finney testnet as NetUID 746, registered 19 Dec 2026 block 8696671 (tx 8696671-0006) and activated (extrinsic 8696937-0006); max_allowed_uids set to 128 for dual Blue/Red mechanisms.
+6. Selected Track: Build a Subnet
+7. GitHub: https://github.com/alexowoade/samerows
+8. Demo/Pitch Video Link (First Draft): TO ADD after Alex approves video

@@ -49,6 +49,9 @@ class RoundResult:
     receipts: list[dict] = field(default_factory=list)
     adjusted_scores: dict[int, float] = field(default_factory=dict)
     debt: dict[str, float] = field(default_factory=dict)
+    # Native dual mechanisms: mechid 0 = Blue, mechid 1 = Red.
+    blue_weights: dict[int, float] = field(default_factory=dict)
+    red_weights: dict[int, float] = field(default_factory=dict)
 
 
 def _counterexample_hash(red: RedSubmission) -> str:
@@ -165,4 +168,10 @@ def score_round(
     result.adjusted_scores = active_ledger.apply(result.scores)
     result.debt = active_ledger.to_dict()
     result.weights = RewardDebtLedger.weights_from(result.adjusted_scores)
+    blue_uids = {b.uid for b in blues}
+    red_uids = {r.uid for r in reds}
+    result.blue_weights = RewardDebtLedger.weights_from(
+        {u: v for u, v in result.adjusted_scores.items() if u in blue_uids})
+    result.red_weights = RewardDebtLedger.weights_from(
+        {u: v for u, v in result.adjusted_scores.items() if u in red_uids})
     return result

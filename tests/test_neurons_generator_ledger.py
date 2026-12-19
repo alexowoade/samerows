@@ -101,6 +101,8 @@ def test_validator_scores_round_and_returns_debt():
     assert body["adjusted_scores"]["2"] == 0.0
     assert float(body["debt"]["2"]) > 0
     assert set(body["weights"]) == {"1", "9"}
+    assert set(body["blue_weights_mechid_0"]) == {"1"}
+    assert set(body["red_weights_mechid_1"]) == {"9"}
 
 
 def test_chain_adapter_guards():
@@ -112,11 +114,13 @@ def test_chain_adapter_guards():
             raise AssertionError("must raise without NetUID")
         except NotImplementedError:
             pass
-    resp = validator.post("/chain/set-weights", json={"1": 1.0})
+    resp = validator.post("/chain/set-weights", json={"weights": {"1": 1.0}, "mechid": 1})
     assert resp.status_code == 501
     # With a NetUID, dry-run is the default and touches no chain.
     dry = ChainAdapter(netuid=999).set_weights({1: 0.7, 2: 0.3, 3: 0.0})
     assert dry["dry_run"] is True and dry["weights"] == {1: 0.7, 2: 0.3}
+    assert dry["mechid"] == 0
+    assert ChainAdapter(netuid=999).set_weights({9: 1.0}, mechid=1)["mechid"] == 1
     # Mainnet is refused without an explicit human override.
     try:
         ChainAdapter(network="finney", netuid=1).set_weights({1: 1.0}, dry_run=False)

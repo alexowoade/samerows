@@ -70,14 +70,22 @@ def score(payload: RoundPayload) -> dict:
         "scores": {str(k): v for k, v in result.scores.items()},
         "adjusted_scores": {str(k): v for k, v in result.adjusted_scores.items()},
         "weights": {str(k): v for k, v in result.weights.items()},
+        "blue_weights_mechid_0": {str(k): v for k, v in result.blue_weights.items()},
+        "red_weights_mechid_1": {str(k): v for k, v in result.red_weights.items()},
         "debt": result.debt,
     }
 
 
+class WeightsPayload(BaseModel):
+    weights: dict[str, float]
+    mechid: int = 0
+
+
 @app.post("/chain/set-weights")
-def set_weights(weights: dict[str, float]):
+def set_weights(payload: WeightsPayload):
     try:
-        chain.set_weights({int(k): v for k, v in weights.items()})
+        chain.set_weights({int(k): v for k, v in payload.weights.items()},
+                          mechid=payload.mechid)
     except NotImplementedError as exc:
         return JSONResponse(status_code=501, content={"error": str(exc)})
     return {"status": "submitted"}
