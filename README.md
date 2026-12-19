@@ -43,7 +43,7 @@ index suggestions, no DDL from miners, ever.
   then Red breaks it with a one-row counterexample (a customer with no
   orders). Blue scores negative, Red earns a bounty, and Blue + Red
   combined net negative.
-- 107 tests pass (106 + 1 sr25519 test that skips without the chain
+- 117 tests pass (116 + 1 sr25519 test that skips without the chain
   extra), including Layers 1-7 security, economics, sandbox, miner,
   auth and validator-loop regressions. Role-aware debt settlement:
   mechid 0 weights come only from adjusted Blue scores and mechid 1
@@ -104,7 +104,12 @@ debt ledger, dual-mechanism weight submission (dry-run by default)
 and hash-chained signed round receipts; `scripts/smoke_test.py`
 reads live NetUID 746 state read-only and
 `scripts/run_live_round.py` runs one round (live only with --live
-plus SAMEROWS_DRY_RUN=false). Still honest limits: continuous
+plus SAMEROWS_DRY_RUN=false). Miner auth is opt-in per process:
+`SAMEROWS_REQUIRE_AUTH=true uvicorn neurons.miner:app --port 8091`
+requires btauth/1 sr25519-signed headers on every non-health route
+(401 otherwise; `/health` stays open), so the validator signer must
+resolve for rounds against such a miner. Same flag guards
+`neurons.validator:app`. Still honest limits: continuous
 unattended rounds against public miner endpoints are not running yet,
 and the Subtensor EVM escrow contract is written but undeployed
 (uncompiled, precompile ABIs to confirm via `btcli evm abi`).

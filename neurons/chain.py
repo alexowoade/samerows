@@ -68,12 +68,92 @@ def read_current_block(sub) -> int:
         return int(v() if callable(v) else v)
     raise RuntimeError("subtensor exposes no block/finalized_block/get_current_block")
 
+def _extract_block_hash(value):
+    """Normalize SDK block-hash shapes to a 0x hex string, or None.
+
+    Accepts bytes, 0x/plain hex strings, dicts and objects carrying a
+    hash/block_hash field. Block numbers and empty values are rejected
+    so a predictable tag is never mistaken for a real hash.
+    """
+    if value is None or isinstance(value, bool) or isinstance(value, int):
+        return None
+    if isinstance(value, (bytes, bytearray)):
+        return "0x" + bytes(value).hex() if value else None
+    if isinstance(value, dict):
+        for key in ("hash", "block_hash", "blockHash", "id", "result"):
+            got = _extract_block_hash(value.get(key))
+            if got:
+                return got
+        return None
+    if isinstance(value, str):
+        text = value.strip()
+        if not text or text.startswith("block:"):
+            return None
+        body = text[2:] if text.lower().startswith("0x") else text
+        # A substrate block hash is 32 bytes: exactly 64 hex chars,
+        # so the returned value is always 66 chars with the 0x prefix.
+        if len(body) != 64:
+            return None
+        try:
+            int(body, 16)
+        except ValueError:
+            return None
+        return "0x" + body.lower()
+    for attr in ("hash", "block_hash", "blockHash"):
+        if hasattr(value, attr):
+            got = _extract_block_hash(getattr(value, attr))
+            if got:
+                return got
+    hex_fn = getattr(value, "hex", None)
+    if callable(hex_fn):
+        try:
+            return _extract_block_hash(hex_fn())
+        except Exception:
+            return None
+    return None
+
+
 def read_block_hash(sub, block: int) -> str:
-    v=_call_first(sub,[("get_block_hash",(block,),{}),("block_hash",(block,),{}),
-                       ("substrate.get_block_hash",(block,),{}),
-                       ("substrate.get_block_hash",(),{"block_number":block})])
-    if v is not None: return str(v)
-    # Deterministic fallback tag, never fabricate a hash-looking value.
+    """Real finalized block hash from whichever SDK surface exists.
+
+    Tries the substrate interface first (v11 wraps it), then legacy
+    and namespaced readers. Each candidate is isolated: a surface
+    that exists but errors never blocks the next one. The
+    deterministic ``block:<n>`` tag is only a last resort and is
+    never dressed up as a hash.
+    """
+    candidates = [
+        ("substrate.get_block_hash", (block,), {}),
+        ("substrate.get_block_hash", (), {"block_number": block}),
+        ("substrate.get_block_hash", (), {"block_id": block}),
+        ("substrate.rpc_request", ("chain_getBlockHash", [block]), {}),
+        ("get_block_hash", (block,), {}),
+        ("block_hash", (block,), {}),
+        ("blocks.get_block_hash", (block,), {}),
+        ("blocks.hash", (block,), {}),
+        ("blocks.block_hash", (block,), {}),
+        ("blocks.get_hash", (block,), {}),
+        ("chain.get_block_hash", (block,), {}),
+        ("chain.block_hash", (block,), {}),
+        ("block_info", (block,), {}),
+        ("blocks.info", (block,), {}),
+    ]
+    for path, args, kwargs in candidates:
+        fn = _resolve(sub, path)
+        if fn is None:
+            continue
+        try:
+            value = fn(*args, **kwargs) if callable(fn) else fn
+        except TypeError:
+            try:
+                value = fn(*args)
+            except Exception:
+                continue
+        except Exception:
+            continue
+        got = _extract_block_hash(value)
+        if got:
+            return got
     return f"block:{block}"
 
 def read_metagraph(sub, netuid: int):

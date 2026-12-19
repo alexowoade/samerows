@@ -128,3 +128,14 @@ the vertical. Order matters; each live step only on Alex's word.
   soundness, worker FSIZE/CPU rlimits, btauth/1 auth, active
   validator loop, smoke/live-round scripts). No chain change;
   80/20 split still pending owner action after block ~8704244.
+- 19 Dec 2026: live round live003 end to end on NetUID 746. Blue
+  UID 1 work 2208 -> 944, score 0.572464; mechid 0 weights
+  {1: 0.572464, 0: 0.427536} extrinsic 8697990-0008; mechid 1
+  {0: 1.0} extrinsic 8697993-0008; receipt hash
+  6f9c2bc82dc4ec269999bc3c615465a99a58aeecd944ecd7224f01c2843e818a
+  (docs/LIVE_ROUND_003.json). That receipt was unsigned with a
+  block-number tag; signer wiring, real substrate block hash and
+  --discover identity merge patched after, so later rounds sign
+  receipts, seed from the real hash and bind coldkeys. Next
+  operator steps: post-reveal smoke snapshot, 80/20 split after
+  block ~8704244.

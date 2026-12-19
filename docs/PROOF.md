@@ -164,3 +164,26 @@ Benchmark, 10 tasks, 3 schemas, all reported:
 - Audit fixes after bc9a825: Red sees every Blue target (found flag),
   post-commit block-hash provider, escrow queryHash open/settle,
   gateway allowlist always on, case-insensitive canonical aliases.
+
+## Live round live003 on NetUID 746 (19 Dec 2026)
+
+- End-to-end round on Finney testnet, operator PC, commit 7a6ba0c
+  receipts: Blue UID 1 logical work 2208 -> 944, score 0.572464,
+  standing best ratcheted to 944. Red UID 2 found no break in the
+  good rewrite and filed nothing, so mechid 1 burned cleanly.
+- Mechid 0 weights `{1: 0.572464, 0: 0.427536}` (burn sink),
+  extrinsic 8697990-0008, reveal round 34972640. Mechid 1 weights
+  `{0: 1.0}`, extrinsic 8697993-0008, reveal round 34972641
+  (internal netuid encoding 4842 = 746 + 1 * 4096 confirms
+  mechanism 1). Receipt hash
+  6f9c2bc82dc4ec269999bc3c615465a99a58aeecd944ecd7224f01c2843e818a;
+  machine-readable copy in docs/LIVE_ROUND_003.json.
+- Honest gaps in that receipt, patched after: it was unsigned
+  (signature/signer_hotkey null), its block_hash was the predictable
+  `block:8697988` fallback tag, and CLI miners carried empty
+  coldkeys. run_live_round.py now resolves the validator signer
+  (signed receipt + btauth/1 miner headers, loud warning if
+  unavailable), read_block_hash pulls the real substrate hash with
+  the tag only as last resort, and --discover merges metagraph
+  hotkey/coldkey onto CLI miners. Post-reveal snapshot refresh and
+  the 80/20 split (after block ~8704244) remain operator steps.

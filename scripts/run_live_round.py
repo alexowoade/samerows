@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -33,6 +34,51 @@ def _parse_miners(specs: list[str]) -> list[MinerInfo]:
             raise SystemExit(f"miner spec must be uid@endpoint: {spec}")
         miners.append(MinerInfo(uid=int(uid), endpoint=endpoint))
     return miners
+
+
+def _merge_discovered(miners: list[MinerInfo],
+                      discovered: list[MinerInfo]) -> list[MinerInfo]:
+    """Fill hotkey/coldkey on CLI miners from the live metagraph.
+
+    CLI specs carry only uid@endpoint; without this merge coldkey-keyed
+    debt and identity binding are bypassed. The CLI endpoint always
+    wins (operator may route via localhost), identity fields are only
+    filled when empty, and unmatched UIDs pass through unchanged.
+    """
+    by_uid = {m.uid: m for m in discovered}
+    merged = []
+    for miner in miners:
+        found = by_uid.get(miner.uid)
+        if found is None:
+            merged.append(miner)
+            continue
+        merged.append(replace(
+            miner,
+            hotkey=miner.hotkey or found.hotkey,
+            coldkey=miner.coldkey or found.coldkey,
+            age_epochs=(miner.age_epochs if miner.age_epochs is not None
+                        else found.age_epochs),
+            clean_rounds=(miner.clean_rounds
+                          if miner.clean_rounds is not None
+                          else found.clean_rounds)))
+    return merged
+
+
+def _resolve_signer(chain):
+    """Validator hotkey signer when available, else None with a warning.
+
+    Receipts and miner btauth/1 headers are signed whenever the
+    operator wallet resolves; a missing chain extra or wallet must
+    not block a dry-run round, but the unsigned state is announced,
+    never silent.
+    """
+    try:
+        return chain._resolve_signer()
+    except Exception as exc:
+        print(f"warning: no validator signer ({exc}); receipt will be "
+              "unsigned and miner requests will carry no btauth/1 "
+              "headers", file=sys.stderr)
+        return None
 
 
 def main() -> int:
@@ -68,11 +114,14 @@ def main() -> int:
     if args.discover:
         reader = LiveChainReader(network=cfg["network"],
                                  netuid=cfg["netuid"])
-        discovered = [m for m in reader.miners() if m.endpoint]
-        if not blue_miners:
-            blue_miners = discovered
-        if not red_miners:
-            red_miners = discovered
+        discovered_all = reader.miners()
+        discovered = [m for m in discovered_all if m.endpoint]
+        # CLI miners keep their endpoint but inherit metagraph
+        # hotkey/coldkey identity for debt and binding.
+        blue_miners = (_merge_discovered(blue_miners, discovered_all)
+                       if blue_miners else discovered)
+        red_miners = (_merge_discovered(red_miners, discovered_all)
+                      if red_miners else discovered)
         if not block_hash:
             # Fetched by ValidatorLoop only after BLUE_COMMIT closes.
             block_hash_provider = reader.current_block
@@ -84,8 +133,9 @@ def main() -> int:
         raise SystemExit("no Blue miners: pass --blue uid@endpoint "
                          "or --discover")
 
+    chain = ChainAdapter.from_env()
     loop = ValidatorLoop(
-        chain=ChainAdapter.from_env(), dry_run=dry_run,
+        chain=chain, dry_run=dry_run, signer=_resolve_signer(chain),
         ledger_path=args.ledger, receipts_dir=args.receipts,
         state_path=args.state)
     receipt = loop.run_round(

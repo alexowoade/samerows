@@ -121,6 +121,12 @@ class ValidatorLoop:
     timeout_s: float = 30.0
 
     def __post_init__(self):
+        # A signer injected on the chain adapter also signs miner
+        # btauth/1 headers and the round receipt; an explicit loop
+        # signer wins. Wallet resolution stays in run_live_round so
+        # constructing a loop never touches key material.
+        if self.signer is None:
+            self.signer = getattr(self.chain, "signer", None)
         self.ledger = (RewardDebtLedger.load(self.ledger_path)
                        if self.ledger_path else RewardDebtLedger())
         self.standing_best_work: int | None = None
