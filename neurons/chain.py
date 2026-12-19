@@ -37,6 +37,66 @@ def env_config() -> dict:
     }
 
 
+# --- Bittensor v11 read helpers (defensive across SDK surfaces) ---
+def _resolve(obj, path):
+    cur=obj
+    for part in path.split('.'):
+        if cur is None: return None
+        cur=getattr(cur, part, None)
+    return cur
+
+def _call_first(sub, candidates):
+    """candidates: list of (dotted_path, args_tuple, kwargs_dict)."""
+    errors=[]
+    for path,args,kwargs in candidates:
+        fn=_resolve(sub,path)
+        if fn is None: continue
+        if not callable(fn): return fn
+        try: return fn(*args, **kwargs)
+        except TypeError:
+            try: return fn(*args)
+            except Exception as e: errors.append(f"{path}: {e}")
+        except Exception as e: errors.append(f"{path}: {e}")
+    if errors: raise RuntimeError("; ".join(errors)[:300])
+    return None
+
+def read_current_block(sub) -> int:
+    # v11: sub.block property (also finalized_block); older: get_current_block()
+    for name in ("block","finalized_block","get_current_block","current_block"):
+        v=getattr(sub,name,None)
+        if v is None: continue
+        return int(v() if callable(v) else v)
+    raise RuntimeError("subtensor exposes no block/finalized_block/get_current_block")
+
+def read_block_hash(sub, block: int) -> str:
+    v=_call_first(sub,[("get_block_hash",(block,),{}),("block_hash",(block,),{}),
+                       ("substrate.get_block_hash",(block,),{}),
+                       ("substrate.get_block_hash",(),{"block_number":block})])
+    if v is not None: return str(v)
+    # Deterministic fallback tag, never fabricate a hash-looking value.
+    return f"block:{block}"
+
+def read_metagraph(sub, netuid: int):
+    v=_call_first(sub,[("subnets.metagraph",(),{"netuid":netuid}),
+                       ("subnets.metagraph",(netuid,),{}),
+                       ("metagraph",(),{"netuid":netuid}),
+                       ("metagraph",(netuid,),{})])
+    if v is None: raise RuntimeError("subtensor exposes no metagraph reader")
+    return v
+
+def read_optional(sub, kind: str, netuid: int):
+    table={
+      "hyperparameters":[("subnets.hyperparameters",(),{"netuid":netuid}),("subnets.hyperparameters",(netuid,),{}),("get_subnet_hyperparameters",(netuid,),{}),("hyperparameters",(netuid,),{})],
+      "mechanism_count":[("subnets.mechanism_count",(),{"netuid":netuid}),("subnets.mechanism_count",(netuid,),{}),("get_mechanism_count",(netuid,),{}),("mechanism_count",(netuid,),{})],
+      "mechanism_split":[("subnets.mechanism_emission_split",(),{"netuid":netuid}),("subnets.mechanism_emission_split",(netuid,),{}),("subnets.mechanism_emissions",(),{"netuid":netuid}),("get_mechanism_emission_split",(netuid,),{})],
+      "subnet_identity":[("subnets.identity",(),{"netuid":netuid}),("subnets.identity",(netuid,),{}),("get_subnet_identity",(netuid,),{}),("subnet_identity",(netuid,),{})],
+      "commit_reveal_enabled":[("subnets.commit_reveal_enabled",(),{"netuid":netuid}),("subnets.commit_reveal_enabled",(netuid,),{})],
+      "weights_mechid_0":[("weights.weights",(),{"netuid":netuid,"mechid":0}),("weights.weights",(netuid,0),{}),("get_weights",(netuid,0),{})],
+      "weights_mechid_1":[("weights.weights",(),{"netuid":netuid,"mechid":1}),("weights.weights",(netuid,1),{}),("get_weights",(netuid,1),{})],
+    }
+    return _call_first(sub, table.get(kind,[]))
+
+
 class ChainAdapter:
     def __init__(
         self,

@@ -44,7 +44,7 @@ rewrite loses money.
   from post-commit block hash, persistent ledger, dual-mechanism
   weights, hash-chained signed receipts; btauth/1 sr25519 request
   auth; read-only smoke test and dry-run live-round scripts.
-- 97 tests passing (96 + 1 sr25519 test skipping without chain extra),
+- 99 tests passing (98 + 1 sr25519 test skipping without chain extra),
   Assay 7/7 scenarios held wired to the real mechanism, 20-seed
   preregistered simulation 20/20 (docs/SIMULATION_PROOF.md).
 - Benchmark: 10 tasks, 3 schemas, all reported including 0.0% tasks;
@@ -80,7 +80,7 @@ is rejected before execution.
 Red submits one customer with no orders. Rows differ. Blue is slashed,
 Red earns the bounty, and Blue plus Red together lose money, so
 self-attack does not pay.
-2:20 Proof: 97 tests, Assay 7 of 7, 20-seed simulation 20/20,
+2:20 Proof: 99 tests, Assay 7 of 7, 20-seed simulation 20/20,
 determinism check identical across five runs, benchmark numbers
 including the 0.0% tasks, live NetUID 746 dual mechanisms.
 2:45 Close: same rows, less work, break it if you can. Repo and testnet
@@ -98,4 +98,4 @@ Project Description (under 300 chars):
 Blue miners rewrite slow SQL for less deterministic logical work with exactly the same rows. Red miners earn bounties breaking rewrites with tiny counterexample databases. Only rewrites nobody can break earn; self-attack loses money.
 
 Anything else (under 300 chars):
-97 tests, Assay 7/7, simulation 20/20. Benchmark 10 tasks incl. 0.0% reported. Equivalence adversarially tested plus Red-defended, not formal proof. AI-assisted. NetUID 746 live: dual mechanisms, commit-reveal, miners UID 1/2, weights set.
+99 tests, Assay 7/7, simulation 20/20. Benchmark 10 tasks incl. 0.0% reported. Equivalence adversarially tested plus Red-defended, not formal proof. AI-assisted. NetUID 746 live: dual mechanisms, commit-reveal, miners UID 1/2, weights set.

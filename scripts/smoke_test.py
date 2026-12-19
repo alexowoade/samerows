@@ -16,12 +16,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
-def _get(obj, *names, default=None):
-    for name in names:
-        value = getattr(obj, name, None)
-        if value is not None:
-            return value() if callable(value) else value
-    return default
+from neurons.chain import (read_block_hash, read_current_block,
+                           read_metagraph, read_optional)
 
 
 def smoke(netuid: int = 746, network: str = "test") -> dict:
@@ -36,8 +32,8 @@ def smoke(netuid: int = 746, network: str = "test") -> dict:
         subtensor_cls = getattr(bt, "Subtensor", None) \
             or getattr(bt, "subtensor")
         sub = subtensor_cls(network=network)
-        block = int(sub.get_current_block())
-        metagraph = sub.metagraph(netuid)
+        block = read_current_block(sub)
+        metagraph = read_metagraph(sub, netuid)
         hotkeys = list(getattr(metagraph, "hotkeys", []) or [])
         coldkeys = list(getattr(metagraph, "coldkeys", []) or [])
         report = {
@@ -45,7 +41,7 @@ def smoke(netuid: int = 746, network: str = "test") -> dict:
             "netuid": netuid,
             "network": network,
             "block": block,
-            "block_hash": str(sub.get_block_hash(block)),
+            "block_hash": read_block_hash(sub, block),
             "neurons": len(hotkeys),
             "uids": list(range(len(hotkeys))),
             "hotkeys": [str(h) for h in hotkeys],
@@ -54,26 +50,15 @@ def smoke(netuid: int = 746, network: str = "test") -> dict:
                 bool(v) for v in
                 (getattr(metagraph, "validator_permit", []) or [])],
             "stake": [str(v) for v in
-                      (getattr(metagraph, "S", []) or [])],
+                      (getattr(metagraph, "S", None) or getattr(metagraph, "stake", []) or [])],
         }
-        # Optional surfaces: present on some SDK builds, absent on
-        # others. Report what is readable, mark the rest unavailable.
-        for label, fn in (
-            ("hyperparameters",
-             lambda: _get(sub, "get_subnet_hyperparameters",
-                          default=None)),
-            ("mechanism_count",
-             lambda: _get(sub, "get_mechanism_count", default=None)),
-            ("mechanism_split",
-             lambda: _get(sub, "get_mechanism_emission_split",
-                          default=None)),
-            ("subnet_identity",
-             lambda: _get(sub, "get_subnet_identity", default=None)),
-            ("weights_mechid_0",
-             lambda: _get(sub, "weights", default=None)),
-        ):
+        # Optional surfaces: v11 subnets.*/weights.* first, legacy fallback.
+        for label in ("hyperparameters", "mechanism_count",
+                      "mechanism_split", "subnet_identity",
+                      "commit_reveal_enabled",
+                      "weights_mechid_0", "weights_mechid_1"):
             try:
-                value = fn()
+                value = read_optional(sub, label, netuid)
                 report[label] = (str(value) if value is not None
                                  else "not_exposed_by_sdk")
             except Exception as exc:

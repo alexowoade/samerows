@@ -43,7 +43,7 @@ index suggestions, no DDL from miners, ever.
   then Red breaks it with a one-row counterexample (a customer with no
   orders). Blue scores negative, Red earns a bounty, and Blue + Red
   combined net negative.
-- 97 tests pass (96 + 1 sr25519 test that skips without the chain
+- 99 tests pass (98 + 1 sr25519 test that skips without the chain
   extra), including Layer 1-5 security, economics, sandbox, miner,
   auth and validator-loop regressions. Role-aware debt settlement:
   mechid 0 weights come only from adjusted Blue scores and mechid 1

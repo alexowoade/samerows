@@ -141,7 +141,7 @@ Benchmark, 10 tasks, 3 schemas, all reported:
   reports bittensor not installed in core env, exit 0);
   scripts/run_live_round.py dry-run default, live needs --live plus
   SAMEROWS_DRY_RUN=false.
-- pytest: 97 passed with substrate-interface installed (96 passed,
+- pytest: 99 passed with substrate-interface installed (98 passed,
   1 skipped core-only). Demo scores {1: 0.4015, 2: -0.2045, 9: 0.1636},
   weights {1: 0.4015, 9: 0.1636, 0: 0.4349}. Benchmark 10 tasks as
   above, determinism [16000].

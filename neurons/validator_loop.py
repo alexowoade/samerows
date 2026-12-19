@@ -27,7 +27,8 @@ from pathlib import Path
 import httpx
 
 from neurons.auth import sign_headers
-from neurons.chain import ChainAdapter, env_config
+from neurons.chain import (ChainAdapter, env_config, read_block_hash,
+                           read_current_block, read_metagraph)
 from samerows.generator import generate_databases
 from samerows.ledger import RewardDebtLedger
 from samerows.mechanism import BlueSubmission, RedSubmission, score_round
@@ -84,13 +85,12 @@ class LiveChainReader:
 
     def current_block(self) -> tuple[int, str]:
         sub = self._connect()
-        block = int(sub.get_current_block())
-        block_hash = str(sub.get_block_hash(block))
-        return block, block_hash
+        block = read_current_block(sub)
+        return block, read_block_hash(sub, block)
 
     def miners(self) -> list[MinerInfo]:
         sub = self._connect()
-        metagraph = sub.metagraph(self.netuid)
+        metagraph = read_metagraph(sub, self.netuid)
         hotkeys = list(getattr(metagraph, "hotkeys", []) or [])
         coldkeys = list(getattr(metagraph, "coldkeys", []) or [])
         axons = list(getattr(metagraph, "axons", []) or [])
