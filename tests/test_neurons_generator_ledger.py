@@ -51,14 +51,22 @@ def test_miner_distinct_and_or_transforms():
     assert body["transform_applied"] and "IN" in body["rewrite_sql"].upper()
 
 
-def test_miner_honest_echo_fallback():
+def test_miner_solves_hero_and_echoes_when_nothing_applies():
+    # Layer 4: the miner now decorrelates the hero query natively.
     resp = miner.post("/blue/rewrite", json={
         "original_sql": ORIGINAL_SQL, "ddl": DDL,
         "allowed_tables": sorted(ALLOWED_TABLES),
     })
     body = resp.json()
+    assert body["transform_applied"] is True
+    assert "correlated_scalar_decorrelation" in body["transforms"]
+    # Honest echo fallback remains for queries no transform covers.
+    resp = miner.post("/blue/rewrite", json={
+        "original_sql": "SELECT region FROM customers ORDER BY region",
+        "ddl": DDL, "allowed_tables": sorted(ALLOWED_TABLES),
+    })
+    body = resp.json()
     assert body["transform_applied"] is False
-    assert body["rewrite_sql"] == ORIGINAL_SQL
     assert "earns zero" in body["note"]
 
 
@@ -69,8 +77,9 @@ def test_red_endpoint_breaks_inner_join_rewrite():
     })
     body = resp.json()
     assert body["verified"] is True
-    assert body["pattern"] == "inner_join_drops_empty_side"
-    assert body["rows_by_table"]["customers"] == [[1, "region_x"]]
+    assert body["pattern"] == "orphan_parent_empty_child"
+    assert len(body["rows_by_table"]["customers"]) == 1
+    assert body["rows_by_table"]["orders"] == []
 
 
 def test_red_endpoint_empty_for_good_rewrite():

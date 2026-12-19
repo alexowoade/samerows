@@ -16,6 +16,7 @@ import decimal
 import json
 import math
 import re
+import resource
 import sys
 
 import duckdb
@@ -51,15 +52,54 @@ def encode(value):
 
 
 def logical_work(profile: dict) -> int:
-    """Sum intermediate rows over the operator tree, collectors excluded."""
+    """Sum operator work over the tree, collectors excluded.
+
+    Layer 3 metric change (19 Dec 2026): a table scan that filters a
+    million rows down to one previously counted only its post-filter
+    intermediate_rows, so it looked falsely cheap. DuckDB 2.0.1's JSON
+    profile carries rows_scanned on TABLE_SCAN nodes (verified present
+    and repeat-deterministic); a node now counts
+    max(intermediate_rows, rows_scanned / operator_rows_scanned), so
+    scan input is charged once and downstream operators still count
+    their own intermediate rows. Benchmark numbers changed with this
+    metric and are reported as measured, not carried over.
+    """
     total = 0
     stack = list(profile.get("operator", []))
     while stack:
         node = stack.pop()
         if node.get("type") not in SKIP_OPERATORS:
-            total += int(node.get("intermediate_rows", 0) or 0)
+            scanned = 0
+            # No cardinality field exists in DuckDB 2.0.1 profiles
+            # (audited: only rows_scanned / row_groups_scanned); the
+            # Estimated Cardinality in extra_info is an estimate, not
+            # measured work, so it is deliberately not charged.
+            for key in ("rows_scanned", "operator_rows_scanned"):
+                value = node.get(key)
+                if isinstance(value, (int, float)) and value:
+                    scanned = max(scanned, int(value))
+            total += max(int(node.get("intermediate_rows", 0) or 0), scanned)
         stack.extend(node.get("children", []))
     return total
+
+
+def _apply_rlimits() -> None:
+    """Best-effort POSIX caps inside the disposable worker.
+
+    NOFILE 256 stops descriptor exhaustion; NPROC soft cap stops the
+    worker forking helpers (DuckDB runs threads=1 and needs no child
+    processes). Failures are ignored: limits are defence in depth on
+    top of the process timeout, never a reason to fail a valid query.
+    """
+    for res, cap in ((resource.RLIMIT_NOFILE, 256),
+                     (resource.RLIMIT_NPROC, 64)):
+        try:
+            soft, hard = resource.getrlimit(res)
+            new_soft = cap if hard == resource.RLIM_INFINITY else min(cap, hard)
+            if soft == resource.RLIM_INFINITY or soft > new_soft:
+                resource.setrlimit(res, (new_soft, hard))
+        except (ValueError, OSError):
+            pass
 
 
 _TABLE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -105,6 +145,7 @@ def load_rows(con, rows_by_table, allowed_tables) -> None:
 
 
 def main() -> int:
+    _apply_rlimits()
     request = json.load(sys.stdin)
     row_cap = int(request.get("row_cap", 10000))
     con = duckdb.connect(
@@ -113,6 +154,9 @@ def main() -> int:
             "threads": "1",
             "memory_limit": "256MB",
             "enable_external_access": "false",
+            # No temp spill: a query that cannot fit in RAM fails
+            # instead of writing gigabytes to /tmp.
+            "max_temp_directory_size": "0B",
         },
     )
     try:

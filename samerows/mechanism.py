@@ -34,6 +34,90 @@ BOUNTY_FACTOR = 0.4
 SLASH_FACTOR = 0.5
 MIN_SAVING_FLOOR = 0.05
 MAX_COUNTEREXAMPLE_ROWS = 50
+# Disposable-coldkey burn-in: a brand-new coldkey's provisional reward
+# is capped at BURN_IN_FLOOR of its saving, ramping to full over
+# BURN_IN_EPOCHS epochs / BURN_IN_CLEAN_ROUNDS clean rounds. First
+# epoch R <= 0.1, so the largest possible Red bounty against it is
+# 0.4 * 0.1 = 0.04 of the Red pool weight, below the observed
+# testnet registration burn (0.43-0.54 test TAO) in pool-share terms;
+# the validator must still calibrate epoch emission value against
+# burn cost before mainnet, which is documented, not assumed.
+BURN_IN_FLOOR = 0.1
+BURN_IN_EPOCHS = 10
+BURN_IN_CLEAN_ROUNDS = 5
+
+
+def burn_in_multiplier(age_epochs: int | None,
+                       clean_rounds: int | None) -> float:
+    """Reward cap multiplier for a coldkey's age / clean history.
+
+    Both None means the validator supplied no age data (local demo);
+    production validators populate these from the metagraph, never
+    from the miner. Either signal alone can drive the ramp; the
+    slower of the two governs when both are present.
+    """
+    ratios = []
+    if age_epochs is not None:
+        ratios.append(max(0, age_epochs) / BURN_IN_EPOCHS)
+    if clean_rounds is not None:
+        ratios.append(max(0, clean_rounds) / BURN_IN_CLEAN_ROUNDS)
+    if not ratios:
+        return 1.0
+    maturity = min(1.0, min(ratios))
+    return BURN_IN_FLOOR + (1.0 - BURN_IN_FLOOR) * maturity
+
+
+def scaled_red_bounty(reward: float, total_blue_provisional: float) -> float:
+    """Bounty scaled by 1/max(1, S_B), S_B = total Blue provisional.
+
+    Crowded-Blue threshold: without scaling, when S_B > 1 the Blue
+    pool weight denominator grows while a lone Red bounty keeps its
+    full capped share of mechid 1, so at a 50/50 split self-
+    falsification can turn positive. Scaling the bounty by the same
+    denominator keeps Red emission <= 0.5*0.4R/max(1,S_B) against a
+    Blue slash worth 0.5*0.5R/max(1,S_B): negative for every S_B.
+    """
+    return BOUNTY_FACTOR * reward / max(1.0, total_blue_provisional)
+
+
+def settle_provisional(entries: list[dict]) -> dict[int, float]:
+    """Shared settlement core used by the Assay adapter.
+
+    Entries: uid, quality (provisional saving), digest, commit_order,
+    coldkey, history_digests. Earliest commit per digest earns,
+    duplicates/replays/empty earn zero, quality below the saving
+    floor earns zero, one earning hotkey per coldkey, weights capped
+    score/max(1,total) with the remainder implicitly burned. This is
+    the same floor/cap/burn logic score_round applies after SQL
+    validation; Assay's abstraction carries no SQL, so the adapter
+    feeds evaluate() quality in as provisional saving.
+    """
+    scores: dict[int, float] = {}
+    seen: set[str] = set()
+    earning_coldkeys: dict[str, int] = {}
+    for entry in sorted(entries, key=lambda e: e.get("commit_order", 0)):
+        uid = entry["uid"]
+        quality = float(entry.get("quality", 0.0))
+        digest = entry.get("digest", "")
+        if quality < MIN_SAVING_FLOOR or not digest or digest in seen \
+                or digest in entry.get("history_digests", set()):
+            scores[uid] = 0.0
+            continue
+        seen.add(digest)
+        coldkey = entry.get("coldkey", "")
+        if coldkey and earning_coldkeys.get(coldkey, uid) != uid:
+            scores[uid] = 0.0
+            continue
+        if coldkey:
+            earning_coldkeys[coldkey] = uid
+        scores[uid] = quality
+    # Same cap as RewardDebtLedger.capped_weights, but Assay UIDs can
+    # include 0, so no burn-UID entry is injected here; the unallocated
+    # remainder is simply not assigned to any miner.
+    total = sum(s for s in scores.values() if s > 0)
+    denom = max(1.0, total)
+    return {uid: (s / denom if s > 0 else 0.0)
+            for uid, s in scores.items()}
 
 
 @dataclass
@@ -42,6 +126,9 @@ class BlueSubmission:
     sql: str
     commit_order: int
     coldkey: str = ""
+    # Validator-supplied from metagraph/ledger state, never self-reported.
+    age_epochs: int | None = None
+    clean_rounds: int | None = None
 
 
 @dataclass
@@ -151,6 +238,10 @@ def score_round(
             saving = 0.0
         elif blue.coldkey:
             earning_coldkeys[blue.coldkey] = blue.uid
+        multiplier = burn_in_multiplier(blue.age_epochs, blue.clean_rounds)
+        if saving > 0:
+            saving = saving * multiplier
+            receipt["burn_in_multiplier"] = multiplier
         provisional[blue.uid] = saving
         receipt["provisional_reward"] = saving
         result.receipts.append(receipt)
@@ -183,7 +274,11 @@ def score_round(
         receipt["reason"] = reason
         if is_break:
             broken.add(target.uid)
-            bounty = BOUNTY_FACTOR * provisional.get(target.uid, 0.0)
+            total_blue = sum(provisional.values())
+            bounty = scaled_red_bounty(
+                provisional.get(target.uid, 0.0), total_blue)
+            receipt["blue_provisional_total"] = total_blue
+            receipt["bounty_scale"] = 1.0 / max(1.0, total_blue)
             if red.coldkey and earning_coldkeys.get(red.coldkey, red.uid) != red.uid:
                 receipt["reason"] = "coldkey_cap_one_earning_hotkey"
                 bounty = 0.0

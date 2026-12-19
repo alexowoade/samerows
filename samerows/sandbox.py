@@ -18,8 +18,16 @@ from dataclasses import dataclass, field
 
 import sqlglot
 from sqlglot import exp
+from sqlglot.optimizer.simplify import simplify
 
 MAX_SQL_CHARS = 20000
+MAX_VALUES_ROWS = 20
+MAX_IN_LIST = 100
+WINDOW_FUNCTIONS = {"ROW_NUMBER", "RANK", "DENSE_RANK", "LAG", "LEAD",
+                    "SUM", "COUNT"}
+# Ranking / offset windows are meaningless without a window ORDER BY:
+# row order inside the partition would be implementation-defined.
+WINDOW_NEEDS_ORDER = {"ROW_NUMBER", "RANK", "DENSE_RANK", "LAG", "LEAD"}
 ALLOWED_FUNCTIONS = {
     # Aggregates and deterministic scalar functions
     "COUNT", "SUM", "AVG", "MIN", "MAX", "COALESCE", "NULLIF", "ABS",
@@ -29,6 +37,8 @@ ALLOWED_FUNCTIONS = {
     "AND", "OR", "NOT", "EQ", "NEQ", "GT", "LT", "GTE", "LTE", "IS",
     "IN", "LIKE", "ILIKE", "BETWEEN", "ADD", "SUB", "MUL", "DIV", "MOD",
     "NEG", "DPIPE", "EXISTS", "DISTINCT", "ALL", "ANY",
+    # Deterministic window functions (order checked separately below)
+    "ROW_NUMBER", "RANK", "DENSE_RANK", "LAG", "LEAD",
 }
 FORBIDDEN_NODES = (
     exp.Command, exp.Create, exp.Drop, exp.Insert, exp.Update, exp.Delete,
@@ -59,7 +69,8 @@ def validate_sql(sql: str, allowed_tables: set[str]) -> tuple[bool, str]:
     if len(statements) != 1 or statements[0] is None:
         return False, "must_be_single_statement"
     tree = statements[0]
-    if not isinstance(tree, (exp.Select, exp.Union)):
+    if not isinstance(tree, (exp.Select, exp.Union, exp.Intersect,
+                             exp.Except)):
         return False, f"forbidden_root_node: {type(tree).__name__}"
     allowed = {t.lower() for t in allowed_tables} | _cte_names(tree)
     for node in tree.walk():
@@ -75,18 +86,123 @@ def validate_sql(sql: str, allowed_tables: set[str]) -> tuple[bool, str]:
             name = (node.sql_name() or "").upper()
             if name not in ALLOWED_FUNCTIONS:
                 return False, f"function_not_allowed: {name or type(node).__name__}"
-    # LIMIT without ORDER BY has no defined result set to be equivalent to.
-    for select in tree.find_all(exp.Select):
-        if select.args.get("limit") is not None and select.args.get("order") is None:
-            if select is tree or isinstance(tree, exp.Union):
+        if isinstance(node, exp.Values):
+            # Literal row construction is a hardcoding / cartesian-DoS
+            # vector; a small lookup table is the only honest use.
+            if len(node.expressions) > MAX_VALUES_ROWS:
+                return False, "values_literal_cap_exceeded"
+        if isinstance(node, exp.In) and len(node.expressions) > MAX_IN_LIST:
+            return False, "in_list_cap_exceeded"
+        if isinstance(node, exp.Window):
+            inner = node.this
+            name = (inner.sql_name() or "").upper() \
+                if isinstance(inner, exp.Func) else ""
+            if name not in WINDOW_FUNCTIONS:
+                return False, f"window_function_not_allowed: {name}"
+            if name in WINDOW_NEEDS_ORDER and node.args.get("order") is None:
+                return False, f"window_without_order_by: {name}"
+            if node.args.get("spec") is not None \
+                    and node.args.get("order") is None:
+                return False, f"window_frame_without_order_by: {name}"
+    # LIMIT without ORDER BY has no defined result set to be equivalent
+    # to, at any nesting level: top level, subquery, CTE, set operation.
+    for node in tree.walk():
+        if isinstance(node, (exp.Select, exp.Union, exp.Intersect,
+                             exp.Except)):
+            if node.args.get("limit") is not None \
+                    and node.args.get("order") is None:
                 return False, "limit_without_order_by"
     return True, "ok"
 
 
+def _is_trivial_star_select(node) -> bool:
+    """SELECT * FROM (<query>) / SELECT * FROM cte with nothing else."""
+    if not isinstance(node, exp.Select):
+        return False
+    if len(node.expressions) != 1 \
+            or not isinstance(node.expressions[0], exp.Star):
+        return False
+    blocking = ("where", "group", "order", "limit", "joins", "distinct",
+                "having", "qualify")
+    return all(node.args.get(k) is None for k in blocking)
+
+
+def _unwrap_trivial(tree):
+    """Peel SELECT * FROM (...) and single-use CTE star wrappers."""
+    for _ in range(10):
+        if _is_trivial_star_select(tree):
+            from_ = tree.args.get("from_")
+            inner = from_.this if from_ else None
+            if isinstance(inner, exp.Subquery):
+                tree = inner.this
+                continue
+            with_ = tree.args.get("with_")
+            if with_ and isinstance(inner, exp.Table):
+                ctes = with_.expressions
+                if len(ctes) == 1 and \
+                        ctes[0].alias_or_name.lower() == inner.name.lower():
+                    tree = ctes[0].this
+                    continue
+        return tree
+    return tree
+
+
+def _sort_commutative(node):
+    """Sort operands of commutative operators so a=b / b=a, reordered
+    AND/OR clauses and x+y / y+x hash identically. AND/OR flatten
+    (boolean associativity is exact); Add/Mul only swap children so
+    float association shape is preserved."""
+    if isinstance(node, (exp.And, exp.Or)):
+        parts = []
+
+        def collect(n):
+            if type(n) is type(node):
+                collect(n.this)
+                collect(n.expression)
+            else:
+                parts.append(_sort_commutative(n))
+
+        collect(node)
+        parts.sort(key=lambda p: p.sql(dialect="duckdb", normalize=True))
+        out = parts[0]
+        for part in parts[1:]:
+            out = type(node)(this=out, expression=part)
+        return out
+    for key, value in list(node.args.items()):
+        if isinstance(value, exp.Expression):
+            node.set(key, _sort_commutative(value))
+        elif isinstance(value, list):
+            node.set(key, [_sort_commutative(v)
+                           if isinstance(v, exp.Expression) else v
+                           for v in value])
+    if isinstance(node, (exp.EQ, exp.NEQ, exp.Add, exp.Mul)) \
+            and node.this is not None and node.expression is not None:
+        left = node.this.sql(dialect="duckdb", normalize=True)
+        right = node.expression.sql(dialect="duckdb", normalize=True)
+        if right < left:
+            old_left, old_right = node.this.copy(), node.expression.copy()
+            node.set("this", old_right)
+            node.set("expression", old_left)
+    if isinstance(node, exp.In) and node.expressions:
+        node.set("expressions", sorted(
+            node.expressions,
+            key=lambda e: e.sql(dialect="duckdb", normalize=True)))
+    return node
+
+
 def canonical_hash(sql: str) -> str:
-    """Hash after stripping table/output aliases. Cosmetic clones collapse;
+    """Hash after alias stripping, constant folding / tautology
+    elimination (AND 1=1), commutative operand sorting and trivial
+    subquery/CTE unwrapping. Cosmetic and structural clones collapse;
     this is a dedup aid, not a Sybil proof on its own."""
     tree = sqlglot.parse_one(sql, read="duckdb")
+    tree = _unwrap_trivial(tree)
+    try:
+        tree = simplify(tree)
+    except Exception:
+        pass
+    tree = _unwrap_trivial(tree)
+    tree = _sort_commutative(tree)
     alias_map: dict[str, str] = {}
     for alias in tree.find_all(exp.TableAlias):
         old = alias.name

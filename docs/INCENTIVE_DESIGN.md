@@ -108,3 +108,27 @@ owner action, pending Alex running it on his terminal: move the split
 to 80% Blue / 20% Red so Red bounties are bounded further below Blue
 slashes in emitted alpha. Not yet changed on chain; this document does
 not claim it.
+
+## Crowded-Blue scaling and disposable-coldkey burn-in
+
+Red bounty is scaled by 1/max(1, S_B), where S_B is total Blue
+provisional score that round. When many Blues earn, S_B > 1 grows the
+Blue weight denominator; scaling the bounty by the same denominator
+keeps self-falsification negative at every S_B, including the current
+50/50 split (tested at S_B = 1.5, 3 and 10).
+
+A newly registered coldkey's provisional reward is capped by a burn-in
+ramp: multiplier 0.1 in its first epoch, rising to 1.0 over 10 epochs
+and 5 clean rounds (validator-supplied age/history, never
+self-reported). First-epoch maximum Red bounty against it is
+0.4 x 0.1 = 0.04 of Red pool weight, below the observed testnet
+registration burn of 0.43-0.54 test TAO in pool-share terms, so a
+disposable Blue cannot farm its own bounty to cover registration.
+Epoch emission value versus burn cost must still be calibrated by the
+validator before mainnet; that calibration is a governed parameter,
+not an assumption baked into the mechanism.
+
+The recommended 80/20 split remains a pending owner action. Split
+changes are rate-limited to once per 7,200 blocks; the window from
+the mechanism-count change clears around block 8704244. No chain
+change has been made; live split stays 50/50 until Alex runs it.

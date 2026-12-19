@@ -28,27 +28,34 @@ index suggestions, no DDL from miners, ever.
   `"1"` are different values.
 - Disposable worker process per query with a hard timeout, row cap,
   single-thread pinned DuckDB, external access disabled.
-- Deterministic logical work from DuckDB operator intermediate rows.
-  Five repeat runs of the demo evaluation returned identical work: 16000.
-- Benchmark (all tasks reported, including the weak one):
-  - Correlated subquery to pre-aggregation: 23402 -> 16000 (31.6% less)
-  - Redundant self-join elimination: 410210 -> 20210 (95.1% less)
-  - UNION ALL to single pass: 20430 -> 25220 (-23.4%, the single-pass
-    rewrite is worse once its paid/open filter is kept; reported
-    honestly, miners must find structural wins, not this one)
+- Deterministic logical work: DuckDB operator intermediate rows plus
+  scan input (rows_scanned), so a full scan filtering to one row is
+  charged for the scan, not just its output. Five repeat runs of the
+  demo evaluation returned identical work: 16000.
+- Benchmark: 10 tasks, 3 schemas, all reported including 0.0% tasks.
+  Highlights: correlated-subquery decorrelation 26735 -> 16000
+  (40.2% less), redundant self-join 410210 -> 20210 (95.1%),
+  window RANK vs correlated count 101171 -> 40200 (60.3%),
+  NOT IN to NOT EXISTS 1675 -> 1118 (33.3%), UNION ALL merge
+  25430 -> 25220 (0.8%), HAVING pushdown and IN to EXISTS 0.0%
+  on this data. Full table in docs/PROOF.md.
 - Demo round: the buggy inner-join rewrite passes the hidden database,
   then Red breaks it with a one-row counterexample (a customer with no
   orders). Blue scores negative, Red earns a bounty, and Blue + Red
   combined net negative.
-- 31 tests pass, including Layer 1+2 security and dual-mechanism
-  economics regressions. Assay: all 7 scenarios HELD.
-- Miner and validator neurons run locally as FastAPI services. The Blue
-  miner is a small rule engine (redundant self-join elimination, DISTINCT
-  removal with GROUP BY, OR-equalities to IN) with an honest echo
-  fallback that earns zero. The Red endpoint proposes counterexamples
-  for the inner-join-drops-empty-side pattern and verifies them in the
-  sandbox before returning. The validator scores submitted Blue/Red
-  payloads and returns receipts, scores, weights and reward debt.
+- 48 tests pass, including Layer 1-4 security, economics, sandbox and
+  miner regressions. Assay: all 7 scenarios HELD, wired to the real
+  mechanism settlement. 20-seed preregistered simulation: see
+  docs/SIMULATION_PROOF.md.
+- Blue miner: self-verifying candidate search over eight transforms
+  (correlated decorrelation, pre-aggregation before join, UNION ALL
+  branch merge with domain filter preserved, redundant self-join
+  elimination, DISTINCT removal, HAVING pushdown, OR to IN, IN/NOT IN
+  to EXISTS with DDL NOT NULL proof). It solves the hero correlated
+  query natively and echoes honestly (zero) when nothing survives.
+  Red miner: schema-agnostic counterexample synthesizer parsing DDL
+  constraints, generating orphan/NULL/fan-out/boundary micro-databases,
+  verifying in the sandbox and delta-debug shrinking the break.
 - Hidden databases are generated deterministically from a seed: empty
   tables, edge cases, and skewed random data. Same seed, same databases
   on every validator.

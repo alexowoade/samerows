@@ -120,3 +120,10 @@ the vertical. Order matters; each live step only on Alex's word.
   action for Alex on his PC: consider mechanism split 80/20
   (Blue/Red) via btcli hparams mechanisms emissions; verify exact
   command form with --help first. Current live split stays 50/50.
+- 19 Dec 2026: Layers 3+4 plus Layer 2 edge cases implemented in
+  code (scan-input logical work, sandbox/AST hardening, Blue
+  self-verifying search, Red synthesizer, crowded-Blue bounty
+  scaling, burn-in ramp). No chain change. Pending owner action:
+  80/20 mechanism split after rate-limit window clears around
+  block 8704244; verify btcli form with --help first. Live split
+  stays 50/50 until then.

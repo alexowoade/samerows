@@ -56,7 +56,7 @@
 - Code public at https://github.com/alexowoade/samerows commit 1f1c12c.
 - Not yet: continuous rounds, EVM escrow (phase 2), checkpoint video.
 
-## Layers 1+2 hardening (19 Dec 2026, after 1f1c12c, not yet pushed)
+## Layers 1+2 hardening (19 Dec 2026, pushed at 6b17f7d)
 
 - pytest: 31 passed (19 prior, updated for burn-sink weights and
   coldkey-keyed debt, plus 12 new Layer 1+2 tests).
@@ -68,3 +68,42 @@
   single-pass rewrite is worse on this data; reported, not hidden).
 - Lone Red break test: Red weight under 0.2 of mechid 1, burn UID
   over 0.8, Red emission at 50/50 below the Blue slash.
+
+## Layers 3+4 plus Layer 2 edge cases (19 Dec 2026, after 6b17f7d)
+
+Logical work now charges scan input (rows_scanned) as well as
+intermediate rows, so demo numbers moved: original 26735, good
+rewrite 16000 (40.2% less), buggy 15800. Demo scores: uid1 0.4015,
+uid2 -0.2045, uid3 0.0, uid4 0.0, Red uid9 bounty 0.1636; weights
+{1: 0.4015, 9: 0.1636, 0: 0.4349}; self-attack net negative.
+
+Benchmark, 10 tasks, 3 schemas, all reported:
+- correlated_subquery_decorrelation: 26735 -> 16000 (40.2% less)
+- redundant_self_join_elimination: 410210 -> 20210 (95.1% less)
+- union_all_branch_merge: 25430 -> 25220 (0.8% less)
+- preaggregation_before_join: 10211 -> 9549 (6.5% less)
+- having_to_where_pushdown: 532 -> 532 (0.0% less)
+- or_equalities_to_in: 30210 -> 26215 (13.2% less)
+- distinct_removal_with_group_by: 630 -> 610 (3.2% less)
+- in_to_exists_billing: 6979 -> 6979 (0.0% less)
+- not_in_to_not_exists_billing: 1675 -> 1118 (33.3% less)
+- window_rank_vs_correlated_count: 101171 -> 40200 (60.3% less)
+- Determinism check, 5 runs: logical work values [16000]
+
+- pytest: 48 passed (31 prior, 2 updated for new miner behaviour,
+  17 new Layer 3+4 / edge-case tests).
+- Simulation: 20/20 seeds, exit 0, config hash and full output in
+  docs/SIMULATION_PROOF.md.
+- Assay: all 7 scenarios HELD, exit 0, adapter wired to
+  samerows.mechanism.settle_provisional (no toy class). First run
+  after rewiring measured noise_flood THROUGH at 0.073 because the
+  abstract quality floor had been dropped; restored as an explicit
+  Assay-scale quality gate in the adapter, then 7/7 HELD.
+- Blue miner solves the hero correlated query natively via
+  decorrelation and self-verifies candidates in its own sandbox.
+  Red synthesizer breaks the buggy rewrite with a shrunk 1-row
+  counterexample, schema-agnostically.
+- Crowded-Blue bounty scaling 1/max(1, S_B) and disposable-coldkey
+  burn-in ramp tested, including S_B = 1.5, 3, 10.
+- No chain change. 80/20 split pending owner action after the
+  rate-limit window clears around block 8704244; live split 50/50.
