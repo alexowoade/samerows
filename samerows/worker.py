@@ -123,7 +123,7 @@ def _node_work(node: dict) -> int:
 def logical_work(profile: dict) -> int:
     """Sum operator work over the tree, collectors excluded.
 
-    Layer 3 metric change (19 Dec 2026): a table scan that filters a
+    Metric: a table scan that filters a
     million rows down to one previously counted only its post-filter
     intermediate_rows, so it looked falsely cheap. DuckDB 2.0.1's JSON
     profile carries rows_scanned on TABLE_SCAN nodes (verified present
@@ -133,7 +133,7 @@ def logical_work(profile: dict) -> int:
     their own intermediate rows. Benchmark numbers changed with this
     metric and are reported as measured, not carried over.
 
-    DuckDB 1.4 fallback (19 Dec 2026): the 2.0.1 wheel dies with
+    DuckDB 1.4 fallback: the 2.0.1 wheel dies with
     Illegal instruction on the operator PC's CPU, while 1.4.1 runs.
     Its profile has no top-level "operator" list (the root node
     itself carries children), names the type operator_type, and

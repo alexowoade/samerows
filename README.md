@@ -12,7 +12,7 @@ SameRows is a Bittensor Track 1 subnet (Finney testnet NetUID 746) where two min
 Only rewrites nobody can break earn. A broken Blue loses more than the Red
 who broke it earns, so attacking your own rewrite loses money.
 
-## What is proven locally today (19 Dec 2026)
+## What is proven
 
 - Allowlist SQL validation: only validator-owned tables and approved
   deterministic functions. `random()`, file reads, DDL/DML and unknown
@@ -111,7 +111,7 @@ mechid 0 `{0: {1: 1.0}}`, mechid 1 `{0: {2: 1.0}}`
 Red-defended, not a formal proof. See `docs/LIMITATIONS.md` and
 `docs/INCENTIVE_DESIGN.md`.
 
-## Layers 6 and 7 (19 Dec 2026)
+## Property tests and simulation
 
 - Property tests (`tests/test_properties.py`, Hypothesis): validator
   safety, canonical-hash invariance, ledger/weight invariants,
@@ -129,7 +129,7 @@ Red-defended, not a formal proof. See `docs/LIMITATIONS.md` and
   addresses/ABIs must be confirmed via `btcli evm abi` first.
   GTM and mainnet economics: docs/GTM_AND_MAINNET.md.
 
-## Structural upgrades (20 Dec 2026, before Checkpoint 2 video)
+## Structural upgrades
 
 - Schema-agnostic histogram-weighted hidden databases
   (`samerows/generator.py`): any validator DDL, seeded empty/edge/

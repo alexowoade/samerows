@@ -1,4 +1,4 @@
-"""Chain adapter, verified against bittensor 11.3.15 installed 19 Dec 2026.
+"""Chain adapter, verified against bittensor 11.3.15.
 
 Verified surface:
 - btcli 11.3.15; testnet reachable, block 8693830 at verification time
