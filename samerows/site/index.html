@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SameRows proof explorer — NetUID 746</title>
+<meta name="description" content="Same rows. Less work. Break it if you can. Captured proof for SameRows, Bittensor Finney testnet NetUID 746.">
+<style>
+  :root{
+    --bg:#071426; --bg2:#0b1e38; --card:#0e2547; --card2:#102c54;
+    --ink:#eef4ff; --muted:#a9bedd; --line:#24497e; --accent:#5eead4;
+    --accent2:#fbbf24; --red:#fda4af; --green:#86efac; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:linear-gradient(180deg,var(--bg),var(--bg2) 420px,var(--bg));
+       color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       line-height:1.55;-webkit-text-size-adjust:100%}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 18px 64px}
+  header{padding:56px 0 8px}
+  .badge{display:inline-block;border:1px solid var(--accent);color:var(--accent);
+         border-radius:999px;padding:4px 12px;font-size:.85rem;font-weight:600}
+  h1{font-size:clamp(2.1rem,6vw,3.6rem);line-height:1.08;margin:18px 0 10px;letter-spacing:-.02em}
+  h1 .hl{color:var(--accent)}
+  .sub{color:var(--muted);font-size:clamp(1rem,2.6vw,1.2rem);max-width:46em;margin:0 0 22px}
+  .cta{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 30px}
+  .btn{display:inline-block;padding:11px 18px;border-radius:10px;font-weight:700;
+       text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--card)}
+  .btn.primary{background:var(--accent);color:#04241d;border-color:var(--accent)}
+  .btn:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 14px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .stat .n{font-size:1.55rem;font-weight:800;line-height:1.15}
+  .stat .l{color:var(--muted);font-size:.9rem;margin-top:4px}
+  .captured{color:var(--accent2);font-weight:700}
+  section{margin-top:44px}
+  h2{font-size:clamp(1.5rem,4vw,2rem);margin:0 0 8px;letter-spacing:-.01em}
+  .lede{color:var(--muted);max-width:52em;margin:0 0 18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+  .card h3{margin:0 0 8px;font-size:1.15rem}
+  .card p{margin:0;color:var(--muted)}
+  .tag{font-family:var(--mono);font-size:.8rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+  .tag.blue{color:#93c5fd}.tag.red{color:var(--red)}.tag.val{color:var(--accent)}
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+  table{border-collapse:collapse;width:100%;min-width:560px}
+  th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-size:.85rem;text-transform:uppercase;letter-spacing:.05em}
+  tr:last-child td{border-bottom:none}
+  td.num,th.num{text-align:right;font-family:var(--mono)}
+  .mono{font-family:var(--mono);word-break:break-all}
+  .hash{font-family:var(--mono);word-break:break-all;font-size:.92em}
+  pre{background:#04101f;border:1px solid var(--line);border-radius:12px;padding:16px;
+      overflow-x:auto;font-family:var(--mono);font-size:.92rem;line-height:1.5;margin:12px 0}
+  .good{color:var(--green);font-weight:700}.bad{color:var(--red);font-weight:700}
+  .warn{color:var(--accent2);font-weight:700}
+  .stepper{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+  .steps{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+  .steps button{background:var(--card2);color:var(--muted);border:1px solid var(--line);
+    border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer;font-size:.92rem}
+  .steps button[aria-current="step"]{background:var(--accent);color:#04241d;border-color:var(--accent)}
+  .stepnav{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .stepnav button{background:var(--card2);color:var(--ink);border:1px solid var(--line);
+    border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer}
+  .stepnav button:disabled{opacity:.4;cursor:default}
+  #stepTitle{margin:0 0 6px;font-size:1.2rem}
+  #stepBody{color:var(--muted);margin:0}
+  textarea{width:100%;min-height:170px;background:#04101f;color:var(--ink);
+    border:1px solid var(--line);border-radius:12px;padding:14px;
+    font-family:var(--mono);font-size:.9rem}
+  .result{margin-top:14px;border-radius:12px;padding:14px 16px;border:1px solid var(--line);
+    background:var(--card);display:none;word-break:break-all}
+  .result.ok{display:block;border-color:var(--green)}
+  .result.fail{display:block;border-color:var(--red)}
+  .small{color:var(--muted);font-size:.92rem}
+  footer{margin-top:56px;border-top:1px solid var(--line);padding-top:22px;color:var(--muted)}
+  a{color:var(--accent)}
+  @media (max-width:560px){ header{padding-top:36px} table{min-width:480px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <span class="badge">Bittensor Finney testnet · NetUID 746</span>
+  <h1>Same rows. <span class="hl">Less work.</span><br>Break it if you can.</h1>
+  <p class="sub">Blue miners rewrite SQL so it returns identical rows for less
+  deterministic logical work. Red miners earn a bounty for a counterexample
+  database that proves a rewrite wrong, and the broken Blue is slashed more
+  than the bounty pays. The validator verifies, then sets weights on two
+  mechanisms: mechid 0 for Blue, mechid 1 for Red, with the unearned
+  remainder burned to UID 0 instead of normalized up.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/alexowoade/samerows">GitHub: alexowoade/samerows</a>
+    <a class="btn" href="#verify">Verify a receipt hash yourself</a>
+    <a class="btn" href="#red-break">See the 1-row Red break</a>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="n">746</div><div class="l">NetUID, Finney testnet, 2 mechanisms</div></div>
+    <div class="stat"><div class="n">0.550943</div><div class="l">Blue score, round live005, weights set on chain</div></div>
+    <div class="stat"><div class="n">26735 → 16000</div><div class="l">Hero query logical work, 40.2% less, same rows</div></div>
+    <div class="stat"><div class="n">7/7 vs 2/7</div><div class="l">Assay scenarios held: hardened vs naive baseline</div></div>
+    <div class="stat"><div class="n">20/20</div><div class="l">Preregistered simulation seeds, 12 pass lines each</div></div>
+  </div>
+  <p class="captured">All numbers on this page are captured proof, captured
+  19–20 Dec 2026. This is a static page: it does not read the chain, and
+  nothing here updates by itself. Check the extrinsics and the repo.</p>
+</header>
+
+<section>
+  <h2>One finished job, three roles</h2>
+  <p class="lede">Real input, deterministic verification, an adversary paid to
+  break it, then weights and a signed receipt anyone can recompute.</p>
+  <div class="grid">
+    <div class="card"><div class="tag blue">Blue · mechid 0</div>
+      <h3>Rewrite for less work</h3>
+      <p>Submit a rewrite of the original query. It must return identical
+      rows on hidden databases and cut logical work (scan input plus
+      intermediate rows) past a 5% saving floor. Echoing the original
+      earns exactly 0.</p></div>
+    <div class="card"><div class="tag red">Red · mechid 1</div>
+      <h3>Break it with one row</h3>
+      <p>Submit a counterexample database where a Blue rewrite returns
+      different rows. Bounty 0.4R, slash 0.5R: attacking your own Blue
+      rewrite loses money, even crowded, even through a fresh coldkey.</p></div>
+    <div class="card"><div class="tag val">Validator</div>
+      <h3>Verify, weight, receipt</h3>
+      <p>Hidden databases are seeded from a post-commit block hash.
+      Weights are capped, the remainder burns to UID 0, and every round
+      issues a hash-chained receipt signed by the validator hotkey.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Round live005, captured 20 Dec 2026</h2>
+  <p class="lede">A real end-to-end round on NetUID 746: authenticated miner,
+  real block hash, signed receipt, weights committed on both mechanisms.
+  Source: <span class="mono">docs/LIVE_ROUND_005.json</span> in the repo.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Field</th><th>Captured value</th></tr>
+    <tr><td>Blue score (UID 1)</td><td class="mono">0.5509433962264151</td></tr>
+    <tr><td>Weights mechid 0 (Blue)</td>
+        <td class="mono">{1: 0.5509433962264151, 0: 0.4490566037735849}</td></tr>
+    <tr><td>Weights mechid 1 (Red)</td>
+        <td class="mono">{0: 1.0} — no break filed, all burn</td></tr>
+    <tr><td>Weight extrinsics</td>
+        <td class="mono">mechid 0: 8700112-0006 · mechid 1: 8700115-0006</td></tr>
+    <tr><td>Receipt hash</td>
+        <td class="hash">568745406c069b94cde235aa283c8cd79177b4999ec007a3592d2f4d2b45c79f</td></tr>
+    <tr><td>Block hash</td>
+        <td class="hash">0xc4737c23bcc59dd9e1e88af63f983747abf485eeab692d9b31a06071e26a2639</td></tr>
+    <tr><td>Signer hotkey</td>
+        <td class="hash">5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz</td></tr>
+    <tr><td>Miner auth</td><td class="mono">SAMEROWS_REQUIRE_AUTH=true</td></tr>
+  </table></div>
+  <p class="small">UID 0 is the burn sink: 0.4490566037735849 of mechid 0 was
+  not earned by anyone, so it burns instead of inflating the winner. The
+  summary file above is not the full receipt, so this hash cannot be
+  recomputed from the summary alone; paste a full round receipt into the
+  verifier below.</p>
+</section>
+
+<section id="red-break">
+  <h2>The 1-row Red break, step by step</h2>
+  <p class="lede">The buggy rewrite looks right and passes databases where
+  every customer has orders. One customer with no orders breaks it. Walk
+  through it:</p>
+  <div class="stepper">
+    <div class="steps" id="stepTabs" role="tablist" aria-label="Red break steps"></div>
+    <h3 id="stepTitle"></h3>
+    <p id="stepBody"></p>
+    <pre id="stepCode" aria-live="polite"></pre>
+    <div class="stepnav">
+      <button type="button" id="stepPrev">← Back</button>
+      <button type="button" id="stepNext">Next step →</button>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Benchmark: 10 tasks, every result reported</h2>
+  <p class="lede">Logical work before → after, captured 19 Dec 2026 on pinned
+  DuckDB 2.0.1 (<span class="mono">scripts/benchmark.py</span>,
+  <span class="mono">docs/PROOF.md</span>). Flat results stay in the table:
+  a rewrite that saves nothing earns nothing. Determinism check, 5 runs:
+  hero rewrite work [16000] every time.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Task</th><th class="num">Original</th><th class="num">Rewrite</th><th class="num">Less work</th></tr>
+    <tr><td class="mono">correlated_subquery_decorrelation</td><td class="num">26735</td><td class="num">16000</td><td class="num good">40.2%</td></tr>
+    <tr><td class="mono">redundant_self_join_elimination</td><td class="num">410210</td><td class="num">20210</td><td class="num good">95.1%</td></tr>
+    <tr><td class="mono">union_all_branch_merge</td><td class="num">25430</td><td class="num">25220</td><td class="num">0.8%</td></tr>
+    <tr><td class="mono">preaggregation_before_join</td><td class="num">10211</td><td class="num">9549</td><td class="num">6.5%</td></tr>
+    <tr><td class="mono">having_to_where_pushdown</td><td class="num">532</td><td class="num">532</td><td class="num">0.0%</td></tr>
+    <tr><td class="mono">or_equalities_to_in</td><td class="num">30210</td><td class="num">26215</td><td class="num">13.2%</td></tr>
+    <tr><td class="mono">distinct_removal_with_group_by</td><td class="num">630</td><td class="num">610</td><td class="num">3.2%</td></tr>
+    <tr><td class="mono">in_to_exists_billing</td><td class="num">6979</td><td class="num">6979</td><td class="num">0.0%</td></tr>
+    <tr><td class="mono">not_in_to_not_exists_billing</td><td class="num">1675</td><td class="num">1118</td><td class="num">33.3%</td></tr>
+    <tr><td class="mono">window_rank_vs_correlated_count</td><td class="num">101171</td><td class="num">40200</td><td class="num good">60.3%</td></tr>
+  </table></div>
+  <p class="small"><span class="warn">Honest limit:</span> logical work is a
+  DuckDB metric. Whether it tracks Postgres buffer traffic is
+  <strong>not yet measured</strong>; <span class="mono">scripts/postgres_parity.py</span>
+  and <span class="mono">docs/WAREHOUSE_PARITY.md</span> in the repo hold the
+  exact command and say so plainly. No correlation is claimed.</p>
+</section>
+
+<section>
+  <h2>Attacked on purpose: Assay and simulation</h2>
+  <div class="grid">
+    <div class="card"><div class="tag red">Assay · captured 19 Dec 2026</div>
+      <h3>Naive 2/7 · Hardened 7/7</h3>
+      <p>Same adversaries, two mechanisms. The naive baseline (no dedup, no
+      coldkey cap, no floor, replay allowed) lets 5 of 7 attacks through:
+      weight copying 1.007, collusion ring 3.034, sybil farm 0.577, stale
+      replay 1.152, noise flood 0.080. The hardened settlement core holds
+      all 7. CI enforces both directions, so weakening either turns it red.
+      Full tables: <span class="mono">docs/ASSAY_REPORT.md</span>.</p></div>
+    <div class="card"><div class="tag val">Simulation · captured 19 Dec 2026</div>
+      <h3>20/20 seeds, 12 pass lines</h3>
+      <p>Preregistered seeds 1–20, locked config hash
+      <span class="hash">3a48d7c86da7c9aa942301f3fd6ef2e8b30ec7b03bbf6f6e6f29b614da324c8e</span>.
+      Good rewrite earns, echo earns 0, random() rejected, buggy Blue
+      slashed, Red paid, self-attack net negative, debt survives hotkey
+      rotation, clones and sybil second earners get 0, crowded
+      self-attack still loses, disposable-coldkey bounty capped.
+      Full output: <span class="mono">docs/SIMULATION_PROOF.md</span>.</p></div>
+    <div class="card"><div class="tag blue">Escrow · compiled, not deployed</div>
+      <h3>SameRowsEscrow.sol</h3>
+      <p>Single-file Solidity escrow for paid optimization jobs: payer locks
+      a fee against a query hash, validator settles to the payee with the
+      receipt hash, split by basis points to payee, buyback and treasury.
+      Compiled clean with solc 0.8.24 on 20 Dec 2026.
+      <span class="warn">Not deployed on any chain;</span> precompile
+      addresses 0x0802 / 0x0814 are labelled TO CONFIRM in the source.
+      Runbook: <span class="mono">contracts/README.md</span>.</p></div>
+  </div>
+</section>
+
+<section id="verify">
+  <h2>Verify a receipt hash in your browser</h2>
+  <p class="lede">Paste a full round receipt JSON (as written by the
+  validator, e.g. <span class="mono">receipts/round_&lt;id&gt;.json</span>).
+  This page recomputes sha256 over the canonical form the validator used —
+  Python <span class="mono">json.dumps(receipt, sort_keys=True)</span> over
+  every field except <span class="mono">receipt_hash</span>,
+  <span class="mono">signature</span> and
+  <span class="mono">signer_hotkey</span> — using
+  <span class="mono">crypto.subtle</span>, entirely on your machine, and
+  compares it with the receipt's claimed hash. Number lexemes are preserved
+  exactly as pasted, so a 1.0 weight and a nanosecond timestamp hash the
+  same way they did when the receipt was issued. A match proves the fields
+  were not altered after issue; it does not by itself prove the rewrite
+  was correct, and it does not check the sr25519 signature.</p>
+  <label for="receiptInput" class="small">Receipt JSON</label>
+  <textarea id="receiptInput" spellcheck="false"
+    placeholder='{"round_id": "...", "netuid": 746, ..., "receipt_hash": "...", "signature": "...", "signer_hotkey": "..."}'></textarea>
+  <div class="stepnav">
+    <button type="button" id="verifyBtn">Recompute and compare</button>
+    <button type="button" id="exampleBtn">Load synthetic example</button>
+  </div>
+  <div class="result" id="verifyResult" role="status"></div>
+  <p class="small">The synthetic example is invented for testing this
+  verifier; it is not a real round and its weights are illustrative. Change
+  any digit in it and the check must fail.</p>
+</section>
+
+<footer>
+  <p><strong>SameRows</strong> · Finney testnet NetUID 746 · captured proof,
+  19–20 Dec 2026 · <a href="https://github.com/alexowoade/samerows">github.com/alexowoade/samerows</a></p>
+  <p>Proof files in the repo: <span class="mono">docs/PROOF.md</span>,
+  <span class="mono">docs/LIVE_ROUND_005.json</span>,
+  <span class="mono">docs/NETUID_746_SNAPSHOT.json</span>,
+  <span class="mono">docs/ASSAY_REPORT.md</span>,
+  <span class="mono">docs/SIMULATION_PROOF.md</span>,
+  <span class="mono">docs/WAREHOUSE_PARITY.md</span>,
+  <span class="mono">contracts/README.md</span>.
+  Testnet only. No mainnet claim. No users, pilots or revenue claimed.</p>
+</footer>
+
+</div>
+
+<script>
+"use strict";
+/* ---------- 1-row Red break stepper ---------- */
+var STEPS = [
+  { tab: "1 · Original",
+    title: "The original query keeps every customer",
+    body: "For each customer, two correlated subqueries compute paid_total and order_count. A customer with no orders still gets a row: paid_total NULL, order_count 0. That row is part of the correct answer.",
+    code: "SELECT c.region,\n       (SELECT SUM(o.amount) FROM orders o\n        WHERE o.customer_id = c.id AND o.status = 'paid') AS paid_total,\n       (SELECT COUNT(*) FROM orders o\n        WHERE o.customer_id = c.id) AS order_count\nFROM customers c" },
+  { tab: "2 · Buggy Blue",
+    title: "The buggy rewrite pre-aggregates, then INNER JOINs",
+    body: "Pre-aggregating orders once is the right idea, and on a database where every customer has orders this returns identical rows for less work. But JOIN here is an inner join: a customer with no aggregated row simply disappears.",
+    code: "SELECT c.region, a.paid_total, a.order_count\nFROM customers c\nJOIN (                          -- inner join: the bug\n    SELECT customer_id,\n           SUM(CASE WHEN status = 'paid' THEN amount END) AS paid_total,\n           COUNT(*) AS order_count\n    FROM orders\n    GROUP BY customer_id\n) a ON a.customer_id = c.id" },
+  { tab: "3 · Red's 1 row",
+    title: "Red files a one-row counterexample",
+    body: "One customer, zero orders. The smallest database that separates the two queries. Red does not need a big database, a timing attack, or anyone's real data: one row is a complete proof the rewrite is wrong.",
+    code: "customers:  [ (1, 'region_x') ]\norders:     [ ]                -- no orders at all" },
+  { tab: "4 · Rows differ",
+    title: "Same database, different rows: broken",
+    body: "Original returns one row for customer 1. The inner-join rewrite returns zero rows: the customer was dropped. rows_differ. The validator confirms the counterexample, slashes the buggy Blue 0.5R, and pays Red a 0.4R bounty, so breaking your own rewrite nets negative.",
+    code: "original:      [ ('region_x', NULL, 0) ]   -- 1 row\nbuggy rewrite: [ ]                          -- 0 rows, customer dropped\n\nverdict: rows_differ -> Blue slashed, Red bounty paid" },
+  { tab: "5 · Good Blue",
+    title: "The good rewrite uses LEFT JOIN and survives",
+    body: "LEFT JOIN keeps customers with no orders, COALESCE restores order_count 0, and the pre-aggregation still cuts the hero query from 26735 to 16000 logical work (40.2% less). Red files nothing against it, mechid 1 burns, and Blue earns. That is the whole market: same rows, less work, break it if you can.",
+    code: "SELECT c.region, a.paid_total,\n       COALESCE(a.order_count, 0) AS order_count\nFROM customers c\nLEFT JOIN (                     -- left join: nobody dropped\n    SELECT customer_id,\n           SUM(CASE WHEN status = 'paid' THEN amount END) AS paid_total,\n           COUNT(*) AS order_count\n    FROM orders\n    GROUP BY customer_id\n) a ON a.customer_id = c.id\n\nlogical work: 26735 -> 16000 (40.2% less), rows identical" }
+];
+var stepIdx = 0;
+var tabsEl = document.getElementById("stepTabs");
+STEPS.forEach(function (s, i) {
+  var b = document.createElement("button");
+  b.type = "button"; b.textContent = s.tab; b.setAttribute("role", "tab");
+  b.addEventListener("click", function () { showStep(i); });
+  tabsEl.appendChild(b);
+});
+function showStep(i) {
+  stepIdx = Math.max(0, Math.min(STEPS.length - 1, i));
+  document.getElementById("stepTitle").textContent = STEPS[stepIdx].title;
+  document.getElementById("stepBody").textContent = STEPS[stepIdx].body;
+  document.getElementById("stepCode").textContent = STEPS[stepIdx].code;
+  Array.prototype.forEach.call(tabsEl.children, function (b, j) {
+    if (j === stepIdx) { b.setAttribute("aria-current", "step"); }
+    else { b.removeAttribute("aria-current"); }
+  });
+  document.getElementById("stepPrev").disabled = stepIdx === 0;
+  document.getElementById("stepNext").disabled = stepIdx === STEPS.length - 1;
+}
+document.getElementById("stepPrev").addEventListener("click", function () { showStep(stepIdx - 1); });
+document.getElementById("stepNext").addEventListener("click", function () { showStep(stepIdx + 1); });
+showStep(0);
+
+/* ---------- Receipt hash verifier ----------
+   Canonical form must match neurons/validator_loop.py:
+     canonical = json.dumps(receipt, sort_keys=True, default=str)
+     receipt_hash = sha256(canonical.encode()).hexdigest()
+   computed before receipt_hash / signature / signer_hotkey are added.
+   Python separators are ", " and ": ", strings are ensure_ascii
+   escaped, and floats print as 1.0 not 1. A plain JSON.parse would
+   also round timestamp_ns past 2^53. So this parser keeps every
+   number's exact lexeme from the pasted text and re-emits it. */
+function parseJsonPreservingNumbers(text) {
+  var pos = 0;
+  function fail(msg) { throw new Error(msg + " at character " + pos); }
+  function ws() { while (pos < text.length && " \t\n\r".indexOf(text[pos]) >= 0) pos++; }
+  function parseValue() {
+    ws();
+    var c = text[pos];
+    if (c === "{") return parseObject();
+    if (c === "[") return parseArray();
+    if (c === '"') return parseString();
+    if (text.substr(pos, 4) === "true") { pos += 4; return true; }
+    if (text.substr(pos, 5) === "false") { pos += 5; return false; }
+    if (text.substr(pos, 4) === "null") { pos += 4; return null; }
+    return parseNumber();
+  }
+  function parseObject() {
+    var obj = {}; pos++; ws();
+    if (text[pos] === "}") { pos++; return obj; }
+    for (;;) {
+      ws();
+      if (text[pos] !== '"') fail("expected object key");
+      var key = parseString();
+      ws();
+      if (text[pos] !== ":") fail("expected ':'");
+      pos++;
+      obj[key] = parseValue();
+      ws();
+      if (text[pos] === ",") { pos++; continue; }
+      if (text[pos] === "}") { pos++; return obj; }
+      fail("expected ',' or '}'");
+    }
+  }
+  function parseArray() {
+    var arr = []; pos++; ws();
+    if (text[pos] === "]") { pos++; return arr; }
+    for (;;) {
+      arr.push(parseValue());
+      ws();
+      if (text[pos] === ",") { pos++; continue; }
+      if (text[pos] === "]") { pos++; return arr; }
+      fail("expected ',' or ']'");
+    }
+  }
+  function parseString() {
+    var out = ""; pos++;
+    while (pos < text.length) {
+      var c = text[pos++];
+      if (c === '"') return out;
+      if (c === "\\") {
+        var e = text[pos++];
+        if (e === "u") {
+          var hex = text.substr(pos, 4); pos += 4;
+          var code = parseInt(hex, 16);
+          if (isNaN(code)) fail("bad \\u escape");
+          /* combine a surrogate pair if one follows */
+          if (code >= 0xD800 && code <= 0xDBFF && text.substr(pos, 2) === "\\u") {
+            var hex2 = text.substr(pos + 2, 4);
+            var code2 = parseInt(hex2, 16);
+            if (code2 >= 0xDC00 && code2 <= 0xDFFF) {
+              pos += 6;
+              out += String.fromCodePoint(0x10000 + ((code - 0xD800) << 10) + (code2 - 0xDC00));
+              continue;
+            }
+          }
+          out += String.fromCharCode(code);
+        } else {
+          var map = { '"': '"', "\\": "\\", "/": "/", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t" };
+          if (!(e in map)) fail("bad escape");
+          out += map[e];
+        }
+      } else { out += c; }
+    }
+    fail("unterminated string");
+  }
+  function parseNumber() {
+    var m = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?/.exec(text.slice(pos));
+    if (!m) fail("expected a value");
+    pos += m[0].length;
+    return { __rawNumber: m[0] };
+  }
+  var value = parseValue();
+  ws();
+  if (pos !== text.length) fail("trailing characters after JSON value");
+  return value;
+}
+function pythonJsonString(s) {
+  /* json.dumps(..., ensure_ascii=True) string escaping */
+  var out = '"';
+  for (var i = 0; i < s.length; i++) {
+    var code = s.charCodeAt(i), c = s[i];
+    if (c === '"') out += '\\"';
+    else if (c === "\\") out += "\\\\";
+    else if (c === "\n") out += "\\n";
+    else if (c === "\r") out += "\\r";
+    else if (c === "\t") out += "\\t";
+    else if (c === "\b") out += "\\b";
+    else if (c === "\f") out += "\\f";
+    else if (code < 0x20 || code > 0x7e) {
+      out += "\\u" + ("0000" + code.toString(16)).slice(-4);
+    } else out += c;
+  }
+  return out + '"';
+}
+function canonicalPythonJson(value) {
+  if (value === null) return "null";
+  if (value === true) return "true";
+  if (value === false) return "false";
+  if (typeof value === "string") return pythonJsonString(value);
+  if (Array.isArray(value)) {
+    return "[" + value.map(canonicalPythonJson).join(", ") + "]";
+  }
+  if (typeof value === "object") {
+    if ("__rawNumber" in value) return value.__rawNumber;
+    var keys = Object.keys(value).sort();
+    return "{" + keys.map(function (k) {
+      return pythonJsonString(k) + ": " + canonicalPythonJson(value[k]);
+    }).join(", ") + "}";
+  }
+  throw new Error("unsupported value in receipt");
+}
+async function sha256Hex(text) {
+  var bytes = new TextEncoder().encode(text);
+  var digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.prototype.map.call(new Uint8Array(digest), function (b) {
+    return ("00" + b.toString(16)).slice(-2);
+  }).join("");
+}
+var EXCLUDED = { receipt_hash: true, signature: true, signer_hotkey: true };
+async function verifyReceiptText(text) {
+  var receipt = parseJsonPreservingNumbers(text);
+  if (!receipt || typeof receipt !== "object" || Array.isArray(receipt)) {
+    throw new Error("receipt JSON must be an object");
+  }
+  var claimed = receipt.receipt_hash;
+  if (typeof claimed !== "string" || !claimed) {
+    throw new Error("receipt has no receipt_hash string to compare against");
+  }
+  var payload = {};
+  Object.keys(receipt).forEach(function (k) {
+    if (!EXCLUDED[k]) payload[k] = receipt[k];
+  });
+  var canonical = canonicalPythonJson(payload);
+  var recomputed = await sha256Hex(canonical);
+  return { claimed: claimed.toLowerCase(), recomputed: recomputed,
+           match: recomputed === claimed.toLowerCase(), canonical: canonical };
+}
+/* Literal text, not JSON.stringify: the 1.0 and the nanosecond
+   timestamp must keep their exact lexemes, as in a real receipt. */
+var SYNTHETIC_EXAMPLE = [
+  "{",
+  '  "round_id": "synthetic-example-not-a-real-round",',
+  '  "netuid": 746,',
+  '  "blue_weights_mechid_0": {"0": 0.4490566037735849, "1": 0.5509433962264151},',
+  '  "red_weights_mechid_1": {"0": 1.0},',
+  '  "timestamp_ns": 1766200000000000000,',
+  '  "prev_receipt_hash": "",',
+  '  "receipt_hash": "8044530302ee26d65c9967a366a3b0bfb77b1878b5994e7f31a62f5333142ddd",',
+  '  "signature": null,',
+  '  "signer_hotkey": null',
+  "}"
+].join("\n");
+document.getElementById("exampleBtn").addEventListener("click", function () {
+  document.getElementById("receiptInput").value = SYNTHETIC_EXAMPLE;
+});
+document.getElementById("verifyBtn").addEventListener("click", async function () {
+  var box = document.getElementById("verifyResult");
+  var text = document.getElementById("receiptInput").value.trim();
+  box.className = "result"; box.style.display = "block";
+  if (!text) { box.textContent = "Paste a receipt JSON first, or load the synthetic example."; return; }
+  if (!window.crypto || !crypto.subtle) {
+    box.textContent = "crypto.subtle is unavailable here (it needs a secure context: https or localhost), so the hash cannot be recomputed in this browser context.";
+    return;
+  }
+  try {
+    var r = await verifyReceiptText(text);
+    box.className = "result " + (r.match ? "ok" : "fail");
+    box.innerHTML = "";
+    var head = document.createElement("strong");
+    head.textContent = r.match
+      ? "MATCH — recomputed hash equals the receipt's receipt_hash. These fields were not altered after issue."
+      : "NO MATCH — recomputed hash differs. A field was altered, a number was reformatted, or this is not a validator round receipt.";
+    box.appendChild(head);
+    var detail = document.createElement("div");
+    detail.className = "hash";
+    detail.textContent = "claimed:    " + r.claimed + "\nrecomputed: " + r.recomputed;
+    detail.style.whiteSpace = "pre-wrap";
+    box.appendChild(detail);
+  } catch (err) {
+    box.className = "result fail";
+    box.textContent = "Could not verify: " + err.message;
+  }
+});
+</script>
+</body>
+</html>

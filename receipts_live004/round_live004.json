@@ -1,0 +1,57 @@
+{
+  "adjusted_blue": {},
+  "adjusted_red": {},
+  "block_hash": "0xb4796c16693eaf733ef4d346ee916bcb4eb86898d2f48d8d2a114c0af13c57dc",
+  "blue_scores": {},
+  "blue_uids": [],
+  "blue_weights_mechid_0": {
+    "0": 1.0
+  },
+  "debt": {},
+  "errors": [
+    {
+      "error": "Server error '500 Internal Server Error' for url 'http://127.0.0.1:8091/blue/commit'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500",
+      "role": "blue_commit",
+      "uid": 1
+    }
+  ],
+  "netuid": 746,
+  "network": "test",
+  "non_reveal_penalties": {},
+  "prev_receipt_hash": "",
+  "receipt_hash": "14e25308c9aa964477c5e041d17db68aa64f0be9126a99145b658b321aa14452",
+  "receipts": [],
+  "red_scores": {},
+  "red_uids": [],
+  "red_weights_mechid_1": {
+    "0": 1.0
+  },
+  "round_id": "live004",
+  "seed": 17981648216745152103,
+  "signature": "a24f7f911b7f4a1e697564a1fd39ea814585f70335fc6195e9d1ba1d9181073fa76fbc644d57a474c13ca7767d8084af7b7571393ee6c5c7ab89329a22eb2f88",
+  "signer_hotkey": "5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz",
+  "standing_best_work": null,
+  "timestamp_ns": 1797724685032161250,
+  "weight_outcomes": {
+    "0": {
+      "dry_run": false,
+      "mechid": 0,
+      "netuid": 746,
+      "network": "test",
+      "result": "ExtrinsicResult(success=True, message='Success', block_hash='0x6366034fd5354909e6f5b089e0cb114273526a2b84774a4a000185ec455925e5', extrinsic_id='8698366-0008', explorer_url=None, fee=\u03c40.000000000, events=[{'phase': 'ApplyExtrinsic', 'extrinsic_idx': 8, 'event': {'event_index': '076c', 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 746, '0xcd26fe3aed820a98a8b72d61d809e710dce86cc9ec62e66b49af5e2ae28c1123', 34974080)}, 'event_index': 7, 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 746, '0xcd26fe3aed820a98a8b72d61d809e710dce86cc9ec62e66b49af5e2ae28c1123', 34974080), 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 8, 'event': {'event_index': '0600', 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}}, 'event_index': 6, 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}, 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 8, 'event': {'event_index': '0000', 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}}, 'event_index': 0, 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}, 'topics': []}], error=None, data={'reveal_round': 34974080})",
+      "weights": {
+        "0": 1.0
+      }
+    },
+    "1": {
+      "dry_run": false,
+      "mechid": 1,
+      "netuid": 746,
+      "network": "test",
+      "result": "ExtrinsicResult(success=True, message='Success', block_hash='0x173605debc5c35c02b16c1eb9acd06d06ed0170443a63e058080a186f19e0930', extrinsic_id='8698369-0007', explorer_url=None, fee=\u03c40.000000000, events=[{'phase': 'ApplyExtrinsic', 'extrinsic_idx': 7, 'event': {'event_index': '076c', 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 4842, '0x3fc7f2c00513790f910c235b0955514e443b138065f94fd73785b997e1945cb3', 34974081)}, 'event_index': 7, 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 4842, '0x3fc7f2c00513790f910c235b0955514e443b138065f94fd73785b997e1945cb3', 34974081), 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 7, 'event': {'event_index': '0600', 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}}, 'event_index': 6, 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}, 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 7, 'event': {'event_index': '0000', 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}}, 'event_index': 0, 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}, 'topics': []}], error=None, data={'reveal_round': 34974081})",
+      "weights": {
+        "0": 1.0
+      }
+    }
+  }
+}

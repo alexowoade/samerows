@@ -1,0 +1,12 @@
+{
+  "audit": [
+    {
+      "adjusted": 0.5509433962264151,
+      "debt_after": 0.0,
+      "key": "ck:5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq",
+      "score": 0.5509433962264151,
+      "seq": 1
+    }
+  ],
+  "debt": {}
+}
