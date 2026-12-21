@@ -187,23 +187,3 @@ Benchmark, 10 tasks, 3 schemas, all reported:
   the tag only as last resort, and --discover merges metagraph
   hotkey/coldkey onto CLI miners. Post-reveal snapshot refresh and
   the 80/20 split (after block ~8704244) remain operator steps.
-
-## Structural upgrades + live005 (20 Dec 2026)
-
-- Live005: auth miner accepted, real block hash
-  0xc4737c23bcc59dd9e1e88af63f983747abf485eeab692d9b31a06071e26a2639,
-  signed receipt 568745406c069b94cde235aa283c8cd79177b4999ec007a3592d2f4d2b45c79f
-  by validator hotkey 5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz,
-  Blue UID 1 work 5035 -> 2261 score 0.550943, mechid 0 weights
-  {1: 0.550943, 0: 0.449057} extrinsic 8700112-0006, mechid 1
-  burn-only {0: 1.0} extrinsic 8700115-0006, zero errors.
-  docs/LIVE_ROUND_005.json.
-- Generator schema-agnostic + histogram-weighted; Red AST-guided
-  with literal/HAVING/diff targeting; task bank rotation with
-  post-commit hidden derivation; env-gated LLM proposer verified
-  by sandbox + Red self-check; verify_receipt.py replay +
-  2-validator consensus identical weights.
-- Escrow compiled solc 0.8.24 clean (44 ABI entries, runtime
-  9389 bytes), not deployed. Postgres parity not yet measured,
-  no correlation claimed. Static proof explorer in site/,
-  captured numbers labelled, not deployed yet.

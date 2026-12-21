@@ -43,7 +43,8 @@ index suggestions, no DDL from miners, ever.
   then Red breaks it with a one-row counterexample (a customer with no
   orders). Blue scores negative, Red earns a bounty, and Blue + Red
   combined net negative.
-- 167 tests (165 passed + 2 skipped without chain extra / solc), including Layers 1-7 security, economics, sandbox, miner,
+- 117 tests pass (116 + 1 sr25519 test that skips without the chain
+  extra), including Layers 1-7 security, economics, sandbox, miner,
   auth and validator-loop regressions. Role-aware debt settlement:
   mechid 0 weights come only from adjusted Blue scores and mechid 1
   only from adjusted Red scores, credited to the exact earning UID,
@@ -143,39 +144,3 @@ Mechanism design, code and tests in this repository are new work for this
 hackathon. Assay (`assay-bittensor`) is a third-party testing tool used
 as a CI gate, not part of the subnet.
 
-
-## Structural upgrades (20 Dec 2026, before Checkpoint 2 video)
-
-- Schema-agnostic histogram-weighted hidden databases
-  (`samerows/generator.py`): any validator DDL, seeded empty/edge/
-  Zipf-skewed tables respecting PK/FK/NOT NULL/CHECK best effort,
-  column histograms (distinct/null/min/max/buckets) wired into
-  synthesis with zero row data. ValidatorLoop and the GitHub PR
-  Action both use the weighting.
-- AST-guided Red falsifier (`samerows/red_engine.py`): literal and
-  boundary mining (numeric v-1/v/v+1/v+0.01, string case/unseen,
-  IN/CASE/BETWEEN), HAVING threshold group sizes k-1/k/k+1, and
-  AST-diff targeting (LEFT to INNER join, dropped DISTINCT, missing
-  predicate, NOT IN on nullable) before generic classes, then
-  delta-debug shrink.
-- Dynamic task rotation (`samerows/task_bank.py`,
-  `run_live_round.py --rotate --task-seed N`): three schemas with
-  per-seed randomized identifiers/constants, hidden databases
-  derived post-commit in the validator loop. Optional env-gated
-  LLM Blue proposer (default off, `SAMEROWS_LLM_MINER=1`): LLM
-  proposes, sandbox verifies, Red self-check gates the win.
-- One-command receipt replay (`scripts/verify_receipt.py`): hash
-  chain, sr25519 signature, seed re-derivation, score/weight
-  re-execution with L1 diff (same DuckDB version caveat stated in
-  the report). Two-validator consensus test: identical weights.
-- Escrow compiled clean with solc 0.8.24, NOT deployed; deployment
-  runbook in contracts/README.md (btcli evm abi first, chain 945).
-- Postgres cost-parity script (`scripts/postgres_parity.py`) is
-  honest not-yet-measured until run against a real database:
-  docs/WAREHOUSE_PARITY.md. Static proof explorer in `site/`
-  (captured numbers labelled, in-browser receipt-hash verify,
-  1-row Red break stepper), deploy-ready, not yet deployed.
-- Live005 (20 Dec): signed receipt 56874540, real block hash,
-  Blue 0.550943, mechid 0 extrinsic 8700112-0006, mechid 1
-  burn-only 8700115-0006. Live006 Red-break round, 80/20 split
-  and escrow deployment remain operator-PC steps on Alex's word.

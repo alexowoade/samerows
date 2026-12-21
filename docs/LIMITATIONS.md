@@ -18,21 +18,11 @@
   Validators must pin one DuckDB version per round; mixing
   versions in one round would break score agreement.
 - The rule-based reference miner covers eight narrow transform
-  families with self-verifying search; an optional env-gated LLM
-  proposer (default off) feeds candidates through the same sandbox
-  plus Red self-check, but no live LLM round has been run yet.
-  Red is AST-guided (literal/boundary/HAVING/diff targeting) with
-  candidate cap 80 and HAVING k>100 skipped. Window dedup is
-  deliberately absent: ROW_NUMBER()=1 changes tie behaviour.
-- Hidden-database generator is schema-agnostic and histogram-
-  weighted; cross-column/function/OR CHECKs are best effort,
-  row_count capped 800/table, FK cycles best effort in DDL order.
-- Postgres cost parity is not yet measured (docs/WAREHOUSE_PARITY.md);
-  no warehouse correlation is claimed. Escrow compiled solc 0.8.24
-  clean but undeployed, precompile ABIs to confirm. Static proof
-  explorer in site/ shows captured numbers, not live chain reads.
-  Live006 Red-break round and 80/20 split remain operator steps;
-  mechid 1 has only burned in live rounds so far.
+  families with self-verifying search, and the Red synthesizer covers
+  the classic bug classes (orphan, NULL, fan-out, boundary). Window
+  dedup is deliberately absent: ROW_NUMBER()=1 changes tie behaviour.
+  This proves the mechanism and basic miner viability, not
+  competitiveness against LLM-driven miners.
 - Red bounties need challenge windows long enough for Reds to search.
   Window length is a governed parameter, tuned on testnet.
 - NetUID 746 registered 19 Dec 2026, block 8696671, tx 8696671-0006,
@@ -42,8 +32,8 @@
   weight rows committed on both mechanisms (extrinsics 8697130-0006 and
   8697134-0006). Revealed weights captured block 8697609: mechid 0
   `{0: {1: 1.0}}`, mechid 1 `{0: {2: 1.0}}`
-  (docs/NETUID_746_SNAPSHOT.json). Escrow contract compiled clean
-  (solc 0.8.24) but undeployed pending `btcli evm abi` confirmation;
+  (docs/NETUID_746_SNAPSHOT.json). Escrow contract is written but
+  undeployed/uncompiled pending `btcli evm abi` confirmation;
   continuous unattended rounds are not running yet.
 - Layers 1-7 pushed through commit bc9a825 (plus audit fixes after):
   property tests, naive-vs-hardened Assay, multi-round simulation,

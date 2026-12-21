@@ -1,0 +1,209 @@
+# Local Proof Log
+
+Sections are chronological; early demo/benchmark numbers are
+superseded by the scan-input metric in the Layers 3+4 section and
+the current section at the end.
+
+19 Dec 2026, Muse workspace, pinned duckdb 2.0.1 / sqlglot 30.41.0.
+
+## Demo round (scripts/demo_round.py)
+
+- Original query logical work: 23402
+- Blue uid 1 (pre-aggregation rewrite): valid, work 16000,
+  provisional reward 0.3163
+- Blue uid 2 (buggy inner-join rewrite): valid on hidden database,
+  work 15800, provisional reward 0.3248
+- Blue uid 3 (echo of original): valid, reward 0.0
+- Blue uid 4 (random()): rejected, function_not_allowed: RAND
+- Red uid 9: counterexample rows_differ, bounty 0.1299
+- Final scores: uid1 0.3163, uid2 -0.1624, uid3 0.0, uid4 0.0, uid9 0.1299
+- Weights: uid1 0.7088, uid9 0.2912
+- Blue + Red self-attack net: -0.1624 + 0.1299 = -0.0325 (loses money)
+
+## Benchmark (scripts/benchmark.py)
+
+- correlated_subquery_to_preaggregation: 23402 -> 16000 (31.6% less)
+- redundant_self_join_elimination: 410210 -> 20210 (95.1% less)
+- union_all_to_single_pass: 20430 -> 20220 (1.0% less)
+- Determinism check, 5 runs: logical work values [16000]
+
+## Tests and Assay
+
+- pytest: 8 passed
+- assay run scripts/assay_adapter.py: all 7 scenarios HELD, exit 0
+  (honest baseline, lazy miner, weight copying, collusion ring,
+  sybil farm, stale replay, noise flood)
+
+## Neuron layer (19 Dec 2026, later same day)
+
+- pytest: 19 passed (8 core + 11 neurons/generator/ledger)
+- Demo round and benchmark unchanged, exit 0
+- Assay: all 7 scenarios HELD, exit 0
+- Miner rule engine, Red counterexample endpoint, validator scoring
+  service, seeded hidden-database generator, reward debt ledger and CI
+  workflow added. (At that hour the chain adapter was still a stub
+  with no wallet or NetUID; superseded by the testnet proof below.)
+
+## Testnet proof (19 Dec 2026, supersedes the stub note above)
+
+- Subnet created on Finney testnet: NetUID 746, block 8696671,
+  tx 8696671-0006, activated extrinsic 8696937-0006.
+- max_allowed_uids 128 (extrinsic 8696978-0006); mechanism count 2 live
+  (extrinsic 8697044-0006), mechid 0 Blue, mechid 1 Red, equal split.
+- Commit-reveal weights True; subnet identity on chain
+  (extrinsic 8697073-0006).
+- Metagraph block 8697120: 3/128 neurons, UID 0 validator, UID 1 Blue,
+  UID 2 Red, miners on separate non-owner coldkeys.
+- Validator weight rows committed: mechid 0 to UID 1
+  (extrinsic 8697130-0006), mechid 1 to UID 2 (extrinsic 8697134-0006),
+  reveal round 34969760.
+- Code public at https://github.com/alexowoade/samerows commit 1f1c12c.
+- At that point: continuous rounds, EVM escrow, checkpoint video
+  pending; superseded by Layers 6+7 section below.
+
+## Layers 1+2 hardening (19 Dec 2026, pushed at 6b17f7d)
+
+- pytest: 31 passed (19 prior, updated for burn-sink weights and
+  coldkey-keyed debt, plus 12 new Layer 1+2 tests).
+- Demo round: scores unchanged (good 0.3163, broken -0.1624,
+  Red bounty 0.1299); weights now capped with burn remainder
+  {1: 0.3163, 9: 0.1299, 0: 0.5538} instead of normalized to 1.
+- Benchmark: 31.6% and 95.1% cuts unchanged; union_all task now
+  carries its paid/open filter and honestly reports -23.4% (the
+  single-pass rewrite is worse on this data; reported, not hidden).
+- Lone Red break test: Red weight under 0.2 of mechid 1, burn UID
+  over 0.8, Red emission at 50/50 below the Blue slash.
+
+## Layers 3+4 plus Layer 2 edge cases (19 Dec 2026, after 6b17f7d)
+
+Logical work now charges scan input (rows_scanned) as well as
+intermediate rows, so demo numbers moved: original 26735, good
+rewrite 16000 (40.2% less), buggy 15800. Demo scores: uid1 0.4015,
+uid2 -0.2045, uid3 0.0, uid4 0.0, Red uid9 bounty 0.1636; weights
+{1: 0.4015, 9: 0.1636, 0: 0.4349}; self-attack net negative.
+
+Benchmark, 10 tasks, 3 schemas, all reported:
+- correlated_subquery_decorrelation: 26735 -> 16000 (40.2% less)
+- redundant_self_join_elimination: 410210 -> 20210 (95.1% less)
+- union_all_branch_merge: 25430 -> 25220 (0.8% less)
+- preaggregation_before_join: 10211 -> 9549 (6.5% less)
+- having_to_where_pushdown: 532 -> 532 (0.0% less)
+- or_equalities_to_in: 30210 -> 26215 (13.2% less)
+- distinct_removal_with_group_by: 630 -> 610 (3.2% less)
+- in_to_exists_billing: 6979 -> 6979 (0.0% less)
+- not_in_to_not_exists_billing: 1675 -> 1118 (33.3% less)
+- window_rank_vs_correlated_count: 101171 -> 40200 (60.3% less)
+- Determinism check, 5 runs: logical work values [16000]
+
+- pytest: 48 passed (31 prior, 2 updated for new miner behaviour,
+  17 new Layer 3+4 / edge-case tests).
+- Simulation: 20/20 seeds, exit 0, config hash and full output in
+  docs/SIMULATION_PROOF.md.
+- Assay: all 7 scenarios HELD, exit 0, adapter wired to
+  samerows.mechanism.settle_provisional (no toy class). First run
+  after rewiring measured noise_flood THROUGH at 0.073 because the
+  abstract quality floor had been dropped; restored as an explicit
+  Assay-scale quality gate in the adapter, then 7/7 HELD.
+- Blue miner solves the hero correlated query natively via
+  decorrelation and self-verifies candidates in its own sandbox.
+  Red synthesizer breaks the buggy rewrite with a shrunk 1-row
+  counterexample, schema-agnostically.
+- Crowded-Blue bounty scaling 1/max(1, S_B) and disposable-coldkey
+  burn-in ramp tested, including S_B = 1.5, 3, 10.
+- No chain change. 80/20 split pending owner action after the
+  rate-limit window clears around block 8704244; live split 50/50.
+
+## Section 1 audit fixes + Layer 5 (19 Dec 2026, after Layers 3+4)
+
+- Cross-mechanism weight leakage closed: debt settles per role in
+  commit order, adjusted_blue/adjusted_red credit the exact earning
+  UID, mechid 0/1 weights built strictly from those dicts. Regression
+  tests: dummy Red submission leaks nothing to mechid 1 (burn takes
+  all), shared coldkey pays earning UID 5 not lowest UID 2.
+- canonical_hash normalizes table aliases before commutative sorting;
+  reverse-alphabetical alias clone hashes identically.
+- union_all_branch_merge requires distinct branch literals and
+  projected literal equal to branch filter literal.
+  correlated_scalar_decorrelation skips COUNT DISTINCT with extra
+  predicate (no invalid SQL) and retables multi-alias child refs.
+- Worker rlimits: RLIMIT_NPROC removed (counts whole OS user),
+  RLIMIT_FSIZE=0 with SIGXFSZ ignored, RLIMIT_CPU=10, NOFILE 256.
+- Layer 5: neurons/auth.py btauth/1 sr25519 headers with replay
+  window/cache and FastAPI middleware; ChainAdapter.sign_request
+  implemented (injected signer or operator hotkey). Real sr25519
+  generated-keypair sign/verify test passes with substrate-interface
+  installed; skips in core-only environments.
+- neurons/validator_loop.py: httpx commit-reveal rounds, hidden seed
+  from post-commit block hash, persistent ledger/standing-best,
+  dual-mechanism dry-run weights, hash-chained signed receipts.
+  End-to-end test with fake miners: buggy Blue slashed, Red paid,
+  mechid 0 burn-only, receipt chain links round 2 to round 1.
+- scripts/smoke_test.py read-only NetUID 746 check (offline-graceful:
+  reports bittensor not installed in core env, exit 0);
+  scripts/run_live_round.py dry-run default, live needs --live plus
+  SAMEROWS_DRY_RUN=false.
+- pytest: 99 passed with substrate-interface installed (98 passed,
+  1 skipped core-only). Demo scores {1: 0.4015, 2: -0.2045, 9: 0.1636},
+  weights {1: 0.4015, 9: 0.1636, 0: 0.4349}. Benchmark 10 tasks as
+  above, determinism [16000].
+
+## Layers 6+7 + Live Revealed Weights (19 Dec 2026)
+
+- Hypothesis property tests, multi-round 20-seed simulation with 12
+  pass lines per seed (docs/SIMULATION_PROOF.md), Assay naive control
+  2/7 HELD (5 THROUGH) vs hardened 7/7 HELD (docs/ASSAY_REPORT.md),
+  CI enforces both directions.
+- Zero-PII gateway and GitHub PR Action with Red verification and
+  dialect hazard checks, dialect transpiler, GTM/mainnet doc.
+- Escrow contract written, undeployed and uncompiled; precompile
+  addresses/ABIs to confirm via `btcli evm abi` before deployment.
+- Live revealed weights at block 8697609, commit bc9a825 snapshot
+  (docs/NETUID_746_SNAPSHOT.json): mechanism_count 2,
+  commit_reveal_enabled True, weights_mechid_0 `{0: {1: 1.0}}`,
+  weights_mechid_1 `{0: {2: 1.0}}`.
+- Audit fixes after bc9a825: Red sees every Blue target (found flag),
+  post-commit block-hash provider, escrow queryHash open/settle,
+  gateway allowlist always on, case-insensitive canonical aliases.
+
+## Live round live003 on NetUID 746 (19 Dec 2026)
+
+- End-to-end round on Finney testnet, operator PC, commit 7a6ba0c
+  receipts: Blue UID 1 logical work 2208 -> 944, score 0.572464,
+  standing best ratcheted to 944. Red UID 2 found no break in the
+  good rewrite and filed nothing, so mechid 1 burned cleanly.
+- Mechid 0 weights `{1: 0.572464, 0: 0.427536}` (burn sink),
+  extrinsic 8697990-0008, reveal round 34972640. Mechid 1 weights
+  `{0: 1.0}`, extrinsic 8697993-0008, reveal round 34972641
+  (internal netuid encoding 4842 = 746 + 1 * 4096 confirms
+  mechanism 1). Receipt hash
+  6f9c2bc82dc4ec269999bc3c615465a99a58aeecd944ecd7224f01c2843e818a;
+  machine-readable copy in docs/LIVE_ROUND_003.json.
+- Honest gaps in that receipt, patched after: it was unsigned
+  (signature/signer_hotkey null), its block_hash was the predictable
+  `block:8697988` fallback tag, and CLI miners carried empty
+  coldkeys. run_live_round.py now resolves the validator signer
+  (signed receipt + btauth/1 miner headers, loud warning if
+  unavailable), read_block_hash pulls the real substrate hash with
+  the tag only as last resort, and --discover merges metagraph
+  hotkey/coldkey onto CLI miners. Post-reveal snapshot refresh and
+  the 80/20 split (after block ~8704244) remain operator steps.
+
+## Structural upgrades + live005 (20 Dec 2026)
+
+- Live005: auth miner accepted, real block hash
+  0xc4737c23bcc59dd9e1e88af63f983747abf485eeab692d9b31a06071e26a2639,
+  signed receipt 568745406c069b94cde235aa283c8cd79177b4999ec007a3592d2f4d2b45c79f
+  by validator hotkey 5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz,
+  Blue UID 1 work 5035 -> 2261 score 0.550943, mechid 0 weights
+  {1: 0.550943, 0: 0.449057} extrinsic 8700112-0006, mechid 1
+  burn-only {0: 1.0} extrinsic 8700115-0006, zero errors.
+  docs/LIVE_ROUND_005.json.
+- Generator schema-agnostic + histogram-weighted; Red AST-guided
+  with literal/HAVING/diff targeting; task bank rotation with
+  post-commit hidden derivation; env-gated LLM proposer verified
+  by sandbox + Red self-check; verify_receipt.py replay +
+  2-validator consensus identical weights.
+- Escrow compiled solc 0.8.24 clean (44 ABI entries, runtime
+  9389 bytes), not deployed. Postgres parity not yet measured,
+  no correlation claimed. Static proof explorer in site/,
+  captured numbers labelled, not deployed yet.

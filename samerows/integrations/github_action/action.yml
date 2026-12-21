@@ -1,0 +1,74 @@
+name: SameRows SQL check
+description: >-
+  Zero-PII SQL optimization check for pull requests. Reads only changed
+  .sql/dbt model files, a CREATE TABLE schema file, and optional
+  aggregate column histograms. Verifies rewrites locally on databases
+  synthesized from the DDL; never connects to a warehouse and never
+  reads production rows.
+inputs:
+  schema-file:
+    description: Path to a schema file containing CREATE TABLE statements only (no INSERTs, no rows).
+    required: true
+  histograms-file:
+    description: Optional path to aggregate column histograms JSON (distinct counts, null fractions, min/max, buckets). Row-shaped keys are rejected.
+    required: false
+    default: ""
+  fail-on-regression:
+    description: Fail the check if a rewrite increases logical work or a changed SQL file cannot be verified against the schema.
+    required: false
+    default: "false"
+  base-ref:
+    description: Git ref to diff against for changed files. Defaults to the pull request base SHA.
+    required: false
+    default: ""
+outputs:
+  comment-file:
+    description: Path to the generated PR comment markdown file.
+    value: ${{ steps.check.outputs.comment-file }}
+  files-checked:
+    description: Number of changed .sql files checked.
+    value: ${{ steps.check.outputs.files-checked }}
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install SameRows runtime deps
+      shell: bash
+      run: pip install "duckdb==2.0.1" "sqlglot==30.41.0" "fastapi==0.168.3"
+    - name: Run SameRows PR check
+      id: check
+      shell: bash
+      env:
+        SAMEROWS_SCHEMA_FILE: ${{ inputs.schema-file }}
+        SAMEROWS_HISTOGRAMS_FILE: ${{ inputs.histograms-file }}
+        SAMEROWS_FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
+        SAMEROWS_BASE_REF: ${{ inputs.base-ref }}
+        SAMEROWS_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: |
+        set -euo pipefail
+        base="${SAMEROWS_BASE_REF:-$SAMEROWS_PR_BASE_SHA}"
+        args=(--schema-file "$SAMEROWS_SCHEMA_FILE"
+              --comment-file samerows-pr-comment.md
+              --output-json samerows-pr-results.json)
+        if [ -n "$SAMEROWS_HISTOGRAMS_FILE" ]; then
+          args+=(--histograms-file "$SAMEROWS_HISTOGRAMS_FILE")
+        fi
+        if [ "$SAMEROWS_FAIL_ON_REGRESSION" = "true" ]; then
+          args+=(--fail-on-regression)
+        fi
+        if [ -n "$base" ]; then
+          args+=(--base "$base" --head HEAD)
+        fi
+        python "$GITHUB_ACTION_PATH/samerows_pr_check.py" "${args[@]}"
+    - name: Upload PR comment artifact
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: samerows-pr-comment
+        path: |
+          samerows-pr-comment.md
+          samerows-pr-results.json
+        if-no-files-found: ignore

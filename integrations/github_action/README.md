@@ -22,15 +22,8 @@ Reads only:
 
 It never connects to a warehouse, never reads production rows, and
 makes no network calls beyond `pip install` of its pinned deps.
-Histograms weight the synthesized databases: distinct counts cap
-each column's value pool, null fractions set NULL rates on nullable
-columns, min/max and bucket counts (sampled by count) bound the
-generated values, and row counts scale table sizes (capped at 800
-rows per table so the check stays cheap). The reported logical
-work is measured on those histogram-weighted databases and the
-rewrite's equivalence is re-checked there, on top of the DDL-only
-edge-case databases. Aggregates shape synthetic rows; they are
-never treated as, or mixed with, production rows.
+Histograms are validated and noted in the comment; they do not yet
+weight the synthesized databases.
 
 ## Usage
 
@@ -54,11 +47,6 @@ jobs:
 Inputs: `schema-file` (required), `histograms-file` (optional),
 `fail-on-regression` (`"true"`/`"false"`, default `"false"`),
 `base-ref` (optional; defaults to the PR base SHA).
-
-Histogram shape: `{"orders": {"status": {"distinct_count": 3,
-"null_fraction": 0.0}, "amount": {"min": 0, "max": 500,
-"row_count": 100000, "buckets": [{"lo": 0, "hi": 100,
-"count": 900}, {"lo": 100, "hi": 500, "count": 100}]}}}`.
 
 The action writes `samerows-pr-comment.md` (the PR comment body: diff,
 percent logical-work reduction, receipt hash) and
