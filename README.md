@@ -129,14 +129,6 @@ Red-defended, not a formal proof. See `docs/LIMITATIONS.md` and
   addresses/ABIs must be confirmed via `btcli evm abi` first.
   GTM and mainnet economics: docs/GTM_AND_MAINNET.md.
 
-## Disclosure
-
-Built during the 2026 Bittensor Global Hackathon with AI assistance.
-Mechanism design, code and tests in this repository are new work for this
-hackathon. Assay (`assay-bittensor`) is a third-party testing tool used
-as a CI gate, not part of the subnet.
-
-
 ## Structural upgrades (20 Dec 2026, before Checkpoint 2 video)
 
 - Schema-agnostic histogram-weighted hidden databases
