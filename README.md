@@ -12,13 +12,6 @@ SameRows is a Bittensor Track 1 subnet (Finney testnet NetUID 746) where two min
 Only rewrites nobody can break earn. A broken Blue loses more than the Red
 who broke it earns, so attacking your own rewrite loses money.
 
-## Why this is not PlanRace
-
-PlanRace, another entry in this hackathon, competes on structured index
-plans for validator-owned SQL. SameRows competes on the query text itself
-and adds an adversarial Red market whose job is to falsify rewrites. No
-index suggestions, no DDL from miners, ever.
-
 ## What is proven locally today (19 Dec 2026)
 
 - Allowlist SQL validation: only validator-owned tables and approved
