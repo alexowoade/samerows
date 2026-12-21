@@ -174,7 +174,7 @@ as a CI gate, not part of the subnet.
   honest not-yet-measured until run against a real database:
   docs/WAREHOUSE_PARITY.md. Static proof explorer in `site/`
   (captured numbers labelled, in-browser receipt-hash verify,
-  1-row Red break stepper), deploy-ready, not yet deployed.
+  1-row Red break stepper), deploy-ready, live at https://samerows.pages.dev.
 - Live005 (20 Dec): signed receipt 56874540, real block hash,
   Blue 0.550943, mechid 0 extrinsic 8700112-0006, mechid 1
   burn-only 8700115-0006. Live006 Red-break round, 80/20 split
