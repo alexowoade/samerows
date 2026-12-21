@@ -12,8 +12,12 @@ Reads ONLY:
 
 For each SQL file it runs the local Blue rewrite search and verifies
 equivalence on edge-case databases synthesized from the DDL alone
-(neurons.miner.blue_search -> samerows sandbox). No database
-connection, no production data, no network call.
+(neurons.miner.blue_search -> samerows sandbox). When histograms
+are supplied they also weight a second set of synthesized databases
+(samerows.generator: distinct/null/min-max/bucket/row-count
+aggregates shape the generated rows) and the reported logical work
+is measured on those, with equivalence re-checked there. No
+database connection, no production data, no network call.
 
 Exit codes: 0 = ok (or regressions found but --fail-on-regression not
 set), 1 = regression/unverified file with --fail-on-regression,
@@ -97,8 +101,39 @@ def validate_histograms(obj) -> dict:
     return _validate_histograms(obj)
 
 
-def check_sql(sql: str, ddl: list[str], allowed: set[str]) -> dict:
-    """Rewrite + verify one query. Returns a JSON-able result dict."""
+def _histogram_weighted(cleaned: str, rewrite_sql: str,
+                        ddl: list[str], allowed: set[str],
+                        histograms) -> dict | None:
+    """Logical work + equivalence on histogram-weighted databases.
+
+    Returns None when the weighted databases cannot run the original
+    query (caller keeps the edge-database numbers and says so);
+    a rewrite mismatch there is reported, not hidden."""
+    from samerows.generator import generate_databases
+    from samerows.sandbox import evaluate_rewrite, original_work
+
+    databases = generate_databases(42, count=3, ddl=ddl,
+                                   histograms=histograms)
+    try:
+        work_before = original_work(cleaned, databases)
+    except ValueError:
+        return None
+    ev = evaluate_rewrite(cleaned, rewrite_sql, databases, allowed)
+    try:
+        work_after = original_work(rewrite_sql, databases)
+    except ValueError:
+        work_after = None
+    return {"work_before": work_before, "work_after": work_after,
+            "equivalent": ev.valid, "reason": ev.reason,
+            "databases": len(databases)}
+
+
+def check_sql(sql: str, ddl: list[str], allowed: set[str],
+              histograms=None) -> dict:
+    """Rewrite + verify one query. Returns a JSON-able result dict.
+
+    With histograms, reported work is measured on histogram-weighted
+    synthesized databases and equivalence must hold there too."""
     from neurons.miner import BlueTask, blue_search
     from samerows.dialects import transpile_all
     from samerows.receipt import make_receipt
@@ -117,6 +152,26 @@ def check_sql(sql: str, ddl: list[str], allowed: set[str]) -> dict:
                     and result.get("logical_work") is not None
                     and survived_red)
     work_after = result.get("logical_work", work_before)
+    note = result.get("note", "")
+    histograms_weighted = False
+    if histograms is not None and work_before is not None:
+        weighted = _histogram_weighted(
+            cleaned, result["rewrite_sql"], ddl, allowed, histograms)
+        if weighted is None:
+            note = (note + " Histograms supplied but the weighted "
+                    "databases could not run the original query; "
+                    "work reported on edge-case databases.").strip()
+        else:
+            histograms_weighted = True
+            work_before = weighted["work_before"]
+            work_after = weighted["work_after"] \
+                if result.get("transform_applied") else work_before
+            if result.get("transform_applied") \
+                    and not weighted["equivalent"]:
+                verified = False
+                note = (note + " Rewrite failed equivalence on "
+                        "histogram-weighted databases: "
+                        f"{weighted['reason']}.").strip()
     reduction_pct = None
     if work_before and work_after is not None:
         reduction_pct = round(100.0 * (work_before - work_after)
@@ -140,7 +195,8 @@ def check_sql(sql: str, ddl: list[str], allowed: set[str]) -> dict:
         "work_after": work_after,
         "reduction_pct": reduction_pct,
         "regression": regression,
-        "note": result.get("note", ""),
+        "histograms_weighted": histograms_weighted,
+        "note": note,
         "receipt": receipt,
         "receipt_hash": receipt["receipt_hash"],
     }
@@ -153,7 +209,10 @@ def render_pr_comment(results: list[dict],
     lines.append(
         "Zero-PII: verified locally against edge-case databases "
         "synthesized from schema DDL"
-        + (" plus aggregate column histograms" if histograms_used else "")
+        + ("; logical work measured on databases weighted by the "
+           "supplied aggregate column histograms (distinct counts, "
+           "null fractions, min/max, buckets, row counts shape the "
+           "synthesized rows)" if histograms_used else "")
         + ". No production rows were read.")
     lines.append("")
     if not results:
@@ -216,14 +275,17 @@ def check_pr(files: list[str], ddl: list[str], allowed: set[str],
     results = []
     for path in select_sql_files(files):
         try:
-            result = check_sql(Path(path).read_text(), ddl, allowed)
+            result = check_sql(Path(path).read_text(), ddl, allowed,
+                               histograms=histograms)
         except OSError as exc:
             result = {"error": str(exc), "regression": False,
                       "verified": False, "work_before": None}
         result["file"] = path
         results.append(result)
-    comment = render_pr_comment(results,
-                                histograms_used=histograms is not None)
+    comment = render_pr_comment(
+        results,
+        histograms_used=any(r.get("histograms_weighted")
+                            for r in results))
     return results, comment
 
 

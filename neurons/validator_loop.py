@@ -158,6 +158,8 @@ class ValidatorLoop:
                   block_hash: str | None = None,
                   hidden_databases: list[list[str]] | None = None,
                   block_hash_provider=None,
+                  histograms: dict | list | None = None,
+                  hidden_database_factory=None,
                   ) -> dict:
         machine = RoundStateMachine()
         errors: list[dict] = []
@@ -184,7 +186,16 @@ class ValidatorLoop:
         if not block_hash:
             raise ValueError("block_hash or block_hash_provider required")
         seed = derive_seed(block_hash, round_id)
-        databases = hidden_databases or generate_databases(seed, count=3)
+        # Canonical derivation, post-commit only: explicit databases
+        # (tests) > task factory(seed) (rotated task-bank rounds) >
+        # schema-agnostic generator(seed, ddl, histograms).
+        if hidden_databases:
+            databases = hidden_databases
+        elif hidden_database_factory is not None:
+            databases = hidden_database_factory(seed)
+        else:
+            databases = generate_databases(
+                seed, count=3, ddl=ddl, histograms=histograms)
 
         # Blue reveals, hash-checked by the state machine.
         machine.advance()  # BLUE_REVEAL

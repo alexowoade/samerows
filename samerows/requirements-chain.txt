@@ -1,2 +1,0 @@
-bittensor==11.3.15
-substrate-interface
