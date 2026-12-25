@@ -80,7 +80,11 @@
   .live{background:var(--card);border:2px solid var(--accent);border-radius:16px;padding:20px;margin:0 0 26px}
   .live h2{margin-top:0}
   .live .choices{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
-  .live .choices button{background:var(--card2);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer}
+  .live .choices button{background:var(--card2);color:var(--muted);}
+  .live .choices button.good{color:#60a5fa;border-color:#2563eb}
+  .live .choices button.buggy{color:#f87171;border-color:#e5484d}
+  .live .choices button.echo{color:#9ca3af;border-color:#6b7280}
+  .live .choices button{border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer}
   .live .choices button.good[aria-pressed="true"]{background:#2563eb;color:#fff;border-color:#2563eb}
   .live .choices button.echo[aria-pressed="true"]{background:#6b7280;color:#fff;border-color:#6b7280}
   .live .choices button.buggy[aria-pressed="true"]{background:#e5484d;color:#fff;border-color:#e5484d}
@@ -152,15 +156,16 @@
   </div>
   <div class="stats">
     <div class="stat"><div class="n">746</div><div class="l">NetUID, Finney testnet, 2 mechanisms</div></div>
-    <div class="stat"><div class="n">0.550943</div><div class="l">Blue score, round live005, weights set on chain</div></div>
-    <div class="stat"><div class="n">26735 → 16000</div><div class="l">Hero query logical work, 40.2% less, same rows</div></div>
+    <div class="stat"><div class="n">0.02</div><div class="l">Red bounty paid on chain, live008 staged break</div></div>
+    <div class="stat"><div class="n">26735 → 16000</div><div class="l">Hero logical work, DuckDB 2.0.1, 40.2% less, same rows</div></div>
     <div class="stat"><div class="n">7/7 vs 2/7</div><div class="l">Assay scenarios held: hardened vs naive baseline</div></div>
     <div class="stat"><div class="n">20/20</div><div class="l">Preregistered simulation seeds, 12 pass lines each</div></div>
   </div>
   <p class="captured">Chain numbers on this page are captured proof, captured
-  19–20 Dec 2026. The realtime test above runs a validator round on the
-  server with dry-run weights; it does not write to the chain. Check the
-  extrinsics and the repo.</p>
+  19–25 Dec 2026. The realtime test above runs a validator round on
+  <a href="https://samerows-api.duckdns.org/health">samerows-api.duckdns.org</a>
+  with dry-run weights; it does not write to the chain. Health checked
+  25 Dec 2026: ok, DuckDB 2.0.1. Check the extrinsics and the repo.</p>
 </header>
 
 <section>
@@ -217,6 +222,35 @@
   summary file above is not the full receipt, so this hash cannot be
   recomputed from the summary alone; paste a full round receipt into the
   verifier below.</p>
+</section>
+
+
+<section>
+  <h2>Rounds live006–live008, captured 25 Dec 2026</h2>
+  <p class="lede">Chain rounds run from the operator PC (DuckDB 1.4.1;
+  the EC2 realtime API above uses DuckDB 2.0.1 and dry-run weights).
+  Source: <span class="mono">docs/LIVE_ROUNDS_006_008.json</span>.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Round</th><th>What happened</th><th>Extrinsics mechid 0 / 1</th></tr>
+    <tr><td class="mono">live006</td>
+        <td>Clean Blue, work 3434 → 1506. Adjusted 0.028072 withheld
+        as its holdback bond. No Red submission filed, mechid 1 burned.</td>
+        <td class="mono">8737034-0006 / 8737037-0006</td></tr>
+    <tr><td class="mono">live007 · STAGED</td>
+        <td>Deliberately buggy Blue. Red broke it (rows differ) but
+        bounty was 0: the rewrite earned 0, so slash on 0 paid 0.
+        This exposed the stake-floor bug.</td>
+        <td class="mono">8737154-0006 / 8737157-0007</td></tr>
+    <tr><td class="mono">live008 · STAGED</td>
+        <td>Same staged buggy Blue after the stake-floor fix. Slash
+        0.025 collected from the funded bond, <strong>Red paid
+        0.02</strong>, mechid 1 weights {2: 0.02, 0: 0.98}.</td>
+        <td class="mono">8737334-0006 / 8737337-0006</td></tr>
+  </table></div>
+  <p class="small">Staged means the buggy Blue was submitted on purpose
+  to prove the Red market end to end on chain. It is not claimed as an
+  organic third-party break. A fresh bondless Blue still pays Red 0
+  now; the bounty is funded only by slash actually collected.</p>
 </section>
 
 <section id="red-break">
@@ -325,9 +359,10 @@
 
 <footer>
   <p><strong>SameRows</strong> · Finney testnet NetUID 746 · captured proof,
-  19–20 Dec 2026 · <a href="https://github.com/alexowoade/samerows">github.com/alexowoade/samerows</a></p>
+  19–25 Dec 2026 · <a href="https://github.com/alexowoade/samerows">github.com/alexowoade/samerows</a></p>
   <p>Proof files in the repo: <span class="mono">docs/PROOF.md</span>,
   <span class="mono">docs/LIVE_ROUND_005.json</span>,
+  <span class="mono">docs/LIVE_ROUNDS_006_008.json</span>,
   <span class="mono">docs/NETUID_746_SNAPSHOT.json</span>,
   <span class="mono">docs/ASSAY_REPORT.md</span>,
   <span class="mono">docs/SIMULATION_PROOF.md</span>,
