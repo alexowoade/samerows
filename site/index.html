@@ -59,6 +59,7 @@
   .steps button{background:var(--card2);color:var(--muted);border:1px solid var(--line);
     border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer;font-size:.92rem}
   .steps button[aria-current="step"]{background:var(--accent);color:#04241d;border-color:var(--accent)}
+  .steps button.red-step[aria-current="step"]{background:#e5484d;color:#fff;border-color:#e5484d}
   .stepnav{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
   .stepnav button{background:var(--card2);color:var(--ink);border:1px solid var(--line);
     border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer}
@@ -310,7 +311,7 @@ var stepIdx = 0;
 var tabsEl = document.getElementById("stepTabs");
 STEPS.forEach(function (s, i) {
   var b = document.createElement("button");
-  b.type = "button"; b.textContent = s.tab; b.setAttribute("role", "tab");
+  b.type = "button"; if (i === 2) { b.className = "red-step"; } b.textContent = s.tab; b.setAttribute("role", "tab");
   b.addEventListener("click", function () { showStep(i); });
   tabsEl.appendChild(b);
 });
