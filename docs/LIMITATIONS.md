@@ -35,12 +35,13 @@
   row_count capped 800/table, FK cycles best effort in DDL order.
 - Postgres cost parity is not yet measured (docs/WAREHOUSE_PARITY.md);
   no warehouse correlation is claimed. Escrow compiled solc 0.8.24
-  clean but undeployed, precompile ABIs to confirm. Static proof
-  explorer in site/ shows captured numbers, not live chain reads.
-  Live006 Red-break round (staged status-predicate bug, labelled
-  staged; Blue bond must be funded first or bounty escrows) and
-  80/20 split remain operator steps; mechid 1 has only burned in
-  live rounds so far. No live Red break has earned yet.
+  clean but undeployed, precompile ABIs to confirm. Proof explorer
+  https://samerows.pages.dev shows captured chain proof plus a
+  realtime judge test (dry-run weights, no chain write) backed by
+  https://samerows-api.duckdns.org. Live008 (25 Dec 2026, staged
+  buggy Blue, labelled staged) paid Red 0.02 from the funded bond
+  on chain; it is not an organic third-party break. The 80/20
+  split remains an operator step; chain split is still 50/50.
 - Red bounties need challenge windows long enough for Reds to search.
   Window length is a governed parameter, tuned on testnet.
 - Bounty funding (two-coldkey self-farming fix): bounty payable is

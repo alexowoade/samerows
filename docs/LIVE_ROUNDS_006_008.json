@@ -1,0 +1,91 @@
+{
+  "captured": "25 Dec 2026 from operator-PC validator receipts; staged rounds labelled staged",
+  "netuid": 746,
+  "network": "Finney testnet",
+  "duckdb_version_operator_pc": "1.4.1",
+  "rounds": [
+    {
+      "round_id": "live006",
+      "label": "clean Blue round; no Red submission filed",
+      "block_number": 8737029,
+      "block_hash": "0x32c77e7c3c50a0d6d0a5c2d7e2bd13fdb9c62f0fa461029bfa0275bab91ddef8",
+      "blue_uid": 1,
+      "baseline_work": 3434,
+      "blue_work": 1506,
+      "blue_score": 0.05614443797320909,
+      "adjusted_blue": 0.028072218986604544,
+      "holdback_bond_after": 0.028072218986604544,
+      "weights_mechid_0": {
+        "1": 0.028072218986604544,
+        "0": 0.9719277810133955
+      },
+      "weights_mechid_1": {
+        "0": 1.0
+      },
+      "extrinsic_mechid_0": "8737034-0006",
+      "extrinsic_mechid_1": "8737037-0006",
+      "receipt_hash": "ac30dbf29413867ca08612b7d6537364071462ede814f8f37181f5375ee4f8fb"
+    },
+    {
+      "round_id": "live007",
+      "label": "STAGED buggy Blue; Red break proved, bounty 0 before stake-floor fix",
+      "block_number": 8737149,
+      "block_hash": "0x84b72dc7605fc7f2b60e0300fa22882488d7ea87dbf99da6e93814d021f851ca",
+      "blue_uid": 1,
+      "red_uid": 2,
+      "red_reason": "rows_differ",
+      "blue_provisional": 0.0,
+      "bounty_payable": 0.0,
+      "bounty_escrowed": 0.0,
+      "slash_collected": 0.0,
+      "weights_mechid_0": {
+        "0": 1.0
+      },
+      "weights_mechid_1": {
+        "0": 1.0
+      },
+      "extrinsic_mechid_0": "8737154-0006",
+      "extrinsic_mechid_1": "8737157-0007",
+      "receipt_hash": "c79f34df400d2ed5d3f23a47f6e07c87e9a534d4c0c18126672703c93f215d3c",
+      "honest_note": "Buggy rewrite earned 0 below the saving floor, so 0.5 x 0 slash and 0.4 x 0 bounty paid Red nothing. This exposed the bug fixed before live008."
+    },
+    {
+      "round_id": "live008",
+      "label": "STAGED buggy Blue; Red paid from funded holdback bond",
+      "block_number": 8737329,
+      "block_hash": "0x4068f4b5033ace9dee5dd388d94c60b424e9fae335036728f4ff33c20b2aeecf",
+      "blue_uid": 1,
+      "red_uid": 2,
+      "red_reason": "rows_differ",
+      "blue_provisional": 0.0,
+      "break_stake": 0.05,
+      "slash_nominal": 0.025,
+      "slash_collected": 0.025,
+      "bounty_payable": 0.02,
+      "bounty_escrowed": 0.0,
+      "blue_score": -0.025,
+      "red_score": 0.02,
+      "holdback_bond_before": 0.028072218986604544,
+      "holdback_bond_after": 0.0030722189866045427,
+      "weights_mechid_0": {
+        "0": 1.0
+      },
+      "weights_mechid_1": {
+        "2": 0.02,
+        "0": 0.98
+      },
+      "extrinsic_mechid_0": "8737334-0006",
+      "extrinsic_mechid_1": "8737337-0006",
+      "receipt_hash": "46bf91bde1396b56478366d3054b4e14b81793a9acea1e370e00ba58251fedce"
+    }
+  ],
+  "realtime_judge_api": {
+    "url": "https://samerows-api.duckdns.org",
+    "health_url": "https://samerows-api.duckdns.org/health",
+    "health_checked": "25 Dec 2026",
+    "health_status": "ok",
+    "duckdb_version": "2.0.1",
+    "weights": "dry-run-only-no-chain-transaction",
+    "note": "Realtime judge rounds do not write chain weights. Chain rounds above were run from the operator PC so the wallet key never moved to EC2."
+  }
+}

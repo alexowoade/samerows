@@ -207,3 +207,63 @@ Benchmark, 10 tasks, 3 schemas, all reported:
   9389 bytes), not deployed. Postgres parity not yet measured,
   no correlation claimed. Static proof explorer in site/,
   captured numbers labelled, not deployed yet.
+
+
+## Live006-008 + realtime backend (25 Dec 2026)
+
+Machine-readable detail: `docs/LIVE_ROUNDS_006_008.json`.
+Operator-PC chain rounds used DuckDB 1.4.1 (the 2.0.1 wheel crashes
+on that CPU); the EC2 realtime judge API uses DuckDB 2.0.1. The two
+number sets are never mixed, and receipts record version and pin.
+
+- live006 clean Blue: baseline work 3434 -> 1506, Blue score
+  0.056144, adjusted 0.028072 withheld into the holdback bond,
+  mechid 0 weights {1: 0.028072, 0: 0.971928}, mechid 1 burn-only
+  (no Red submission filed). Extrinsics 8737034-0006 (mechid 0)
+  and 8737037-0006 (mechid 1), block 8737029, receipt
+  ac30dbf29413867ca08612b7d6537364071462ede814f8f37181f5375ee4f8fb.
+- live007 STAGED buggy Blue (status NOT IN ('open','void')): Red
+  UID 2 counterexample rows_differ, but Blue provisional was 0
+  below the saving floor, so slash collected 0 and bounty payable
+  0. Both mechanisms burned. Extrinsics 8737154-0006 /
+  8737157-0007, block 8737149, receipt
+  c79f34df400d2ed5d3f23a47f6e07c87e9a534d4c0c18126672703c93f215d3c.
+  Honest failure that exposed the stake-floor bug.
+- Stake-floor fix: valid-break stake S = max(provisional, 0.05);
+  slash 0.5S, bounty 0.4S, payable still capped at 0.8 x slash
+  actually collected from the bond. Fresh bondless Blue still
+  pays Red 0 now; remainder escrows until debt is repaid.
+- live008 STAGED buggy Blue after the fix: break stake 0.05,
+  slash collected 0.025 from the 0.028072 bond (0.003072 left),
+  Red bounty payable 0.02, escrowed 0, Blue score -0.025, Red
+  score 0.02, mechid 0 burn-only, mechid 1 weights
+  {2: 0.02, 0: 0.98}. Extrinsics 8737334-0006 / 8737337-0006,
+  block 8737329, receipt
+  46bf91bde1396b56478366d3054b4e14b81793a9acea1e370e00ba58251fedce.
+  Labelled staged: the buggy Blue was deliberately submitted to
+  prove the Red market end to end on chain. It is not claimed as
+  an organic third-party break.
+- Realtime judge API: https://samerows-api.duckdns.org, health
+  checked 25 Dec 2026 returned status ok, DuckDB 2.0.1, pin error
+  null, dry-run weights only, no chain transaction. Site
+  https://samerows.pages.dev wires its live test to this API with
+  a labelled browser-simulation fallback. Good SURVIVES and Buggy
+  BROKEN were verified in the operator browser on 25 Dec 2026.
+- Benchmark regenerated 25 Dec 2026. DuckDB 2.0.1 reproduces the
+  19 Dec table exactly (hero 26735 -> 16000, 40.2%; determinism
+  [16000]). DuckDB 1.4.1 differs: hero 33001 -> 16000 (51.5%),
+  redundant self-join 390210 -> 20210 (94.8%), IN-to-EXISTS
+  6979 -> 16279 (-133.3%, worse and reported), window
+  75370 -> 40200 (46.7%), other tasks unchanged, determinism
+  [16000]. Quote only the table matching the pin in use.
+- Full tests rerun 25 Dec 2026 under DuckDB 2.0.1: 188 passed,
+  2 skipped, 1 failed stale site-wording assertion (it banned the
+  word realtime from before the realtime backend existed). That
+  test now requires realtime to stay labelled dry-run weights /
+  no chain transaction and reran green alone: 189 passed + 2
+  skipped in aggregate.
+- Simulation rerun 25 Dec 2026 under DuckDB 2.0.1 with funded
+  bounty and break-stake floor: config_hash
+  b6e828b6119e1b77d9c5d9a525aa0b53dc4c89a1368c7ab742ac458cd416b708,
+  20/20 seeds passed all 12 pass lines. Full output appended to
+  docs/SIMULATION_PROOF.md.

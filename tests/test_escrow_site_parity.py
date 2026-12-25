@@ -208,12 +208,18 @@ def test_site_headline_and_real_captured_numbers():
 
 def test_site_no_fake_live_wording_no_cdn():
     lowered = SITE.lower()
-    for phrase in ("live now", "real-time", "realtime", "streaming",
+    for phrase in ("live now", "streaming",
                    "currently live", "live data", "live feed",
                    "updates automatically", "auto-refresh"):
         assert phrase not in lowered, phrase
-    assert "static page" in lowered
-    assert "does not read the chain" in lowered
+    # Realtime judge test is real since 25 Dec 2026, but must stay
+    # labelled dry-run weights with no chain transaction.
+    assert "realtime" in lowered
+    assert "dry-run weights" in lowered
+    assert "no chain transaction" in lowered
+    assert "samerows-api.duckdns.org" in lowered
+    assert "live008" in lowered and "staged" in lowered
+    assert "8737334-0006" in SITE and "8737337-0006" in SITE
     # no external scripts/styles/fonts/images: only anchor hrefs leave
     assert not re.search(r'<script[^>]+src=', SITE)
     assert not re.search(r'<link[^>]+href=', SITE)

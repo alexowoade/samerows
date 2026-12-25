@@ -19,14 +19,16 @@ remainder is escrowed until the target coldkey repays slash debt from
 later earnings. Attacking your own rewrite through a second coldkey
 therefore collects nothing from a fresh Blue.
 
-## Why this is not PlanRace
+## Differentiation
 
-PlanRace, another entry in this hackathon, competes on structured index
-plans for validator-owned SQL. SameRows competes on the query text itself
-and adds an adversarial Red market whose job is to falsify rewrites. No
-index suggestions, no DDL from miners, ever.
+SameRows competes on the query text itself and adds an adversarial Red
+market whose job is to falsify rewrites. No index suggestions, no DDL
+from miners, ever. The realtime judge test at
+https://samerows.pages.dev runs the validator sandbox and Red hunt on
+https://samerows-api.duckdns.org with dry-run weights; chain weight
+rounds run separately from the operator PC.
 
-## What is proven locally today (19 Dec 2026)
+## What is proven today (updated 25 Dec 2026)
 
 - Allowlist SQL validation: only validator-owned tables and approved
   deterministic functions. `random()`, file reads, DDL/DML and unknown
@@ -40,17 +42,21 @@ index suggestions, no DDL from miners, ever.
   charged for the scan, not just its output. Five repeat runs of the
   demo evaluation returned identical work: 16000.
 - Benchmark: 10 tasks, 3 schemas, all reported including 0.0% tasks.
-  Highlights: correlated-subquery decorrelation 26735 -> 16000
-  (40.2% less), redundant self-join 410210 -> 20210 (95.1%),
-  window RANK vs correlated count 101171 -> 40200 (60.3%),
+  Regenerated 25 Dec 2026 under pinned DuckDB 2.0.1: correlated
+  decorrelation 26735 -> 16000 (40.2% less), redundant self-join
+  410210 -> 20210 (95.1%), window RANK 101171 -> 40200 (60.3%),
   NOT IN to NOT EXISTS 1675 -> 1118 (33.3%), UNION ALL merge
-  25430 -> 25220 (0.8%), HAVING pushdown and IN to EXISTS 0.0%
-  on this data. Full table in docs/PROOF.md.
+  25430 -> 25220 (0.8%), HAVING and IN-to-EXISTS 0.0%. Under
+  DuckDB 1.4.1 on the operator PC the same benchmark differs:
+  hero 33001 -> 16000 (51.5%), IN-to-EXISTS 6979 -> 16279
+  (-133.3%, worse), window 75370 -> 40200 (46.7%). Numbers are
+  never mixed across versions; receipts record the pin. Full
+  tables in docs/PROOF.md.
 - Demo round: the buggy inner-join rewrite passes the hidden database,
   then Red breaks it with a one-row counterexample (a customer with no
   orders). Blue scores negative, Red earns a bounty, and Blue + Red
   combined net negative.
-- 167 tests (165 passed + 2 skipped without chain extra / solc), including Layers 1-7 security, economics, sandbox, miner,
+- 191 tests (189 passed + 2 skipped, DuckDB 2.0.1, rerun 25 Dec 2026; one stale site-wording assertion updated and rerun), including Layers 1-7 security, economics, sandbox, miner,
   auth and validator-loop regressions. Role-aware debt settlement:
   mechid 0 weights come only from adjusted Blue scores and mechid 1
   only from adjusted Red scores, credited to the exact earning UID,
@@ -117,8 +123,9 @@ requires btauth/1 sr25519-signed headers on every non-health route
 resolve for rounds against such a miner. Same flag guards
 `neurons.validator:app`. Still honest limits: continuous
 unattended rounds against public miner endpoints are not running yet,
-and the Subtensor EVM escrow contract is written but undeployed
-(uncompiled, precompile ABIs to confirm via `btcli evm abi`).
+and the Subtensor EVM escrow contract is compiled clean with
+solc 0.8.24 but undeployed (precompile ABIs to confirm via
+`btcli evm abi`).
 Revealed dual-mechanism weights captured at block 8697609:
 mechid 0 `{0: {1: 1.0}}`, mechid 1 `{0: {2: 1.0}}`
 (`docs/NETUID_746_SNAPSHOT.json`). Equivalence is adversarially tested plus
@@ -179,10 +186,27 @@ as a CI gate, not part of the subnet.
   runbook in contracts/README.md (btcli evm abi first, chain 945).
 - Postgres cost-parity script (`scripts/postgres_parity.py`) is
   honest not-yet-measured until run against a real database:
-  docs/WAREHOUSE_PARITY.md. Static proof explorer in `site/`
-  (captured numbers labelled, in-browser receipt-hash verify,
-  1-row Red break stepper), deploy-ready, not yet deployed.
+  docs/WAREHOUSE_PARITY.md. Proof explorer in `site/` deployed
+  at https://samerows.pages.dev (captured numbers labelled,
+  realtime judge test, in-browser receipt-hash verify, 1-row
+  Red break stepper).
 - Live005 (20 Dec): signed receipt 56874540, real block hash,
   Blue 0.550943, mechid 0 extrinsic 8700112-0006, mechid 1
-  burn-only 8700115-0006. Live006 Red-break round, 80/20 split
-  and escrow deployment remain operator-PC steps on Alex's word.
+  burn-only 8700115-0006.
+- Live006 (25 Dec, operator PC, DuckDB 1.4.1): clean Blue work
+  3434 -> 1506, adjusted 0.028072 withheld as holdback bond,
+  extrinsics 8737034-0006 / 8737037-0006. No Red submission filed.
+- Live007 (25 Dec, STAGED buggy Blue): Red broke it
+  (rows_differ) but bounty was 0 because the buggy rewrite earned
+  0 below the saving floor. Extrinsics 8737154-0006 /
+  8737157-0007. This exposed the stake-floor bug.
+- Live008 (25 Dec, STAGED buggy Blue, after stake-floor fix):
+  break stake 0.05, slash collected 0.025 from the funded bond,
+  Red bounty payable 0.02, mechid 1 weights {2: 0.02, 0: 0.98},
+  extrinsics 8737334-0006 / 8737337-0006. Detail:
+  docs/LIVE_ROUNDS_006_008.json.
+- Realtime judge API live at https://samerows-api.duckdns.org
+  (health checked 25 Dec 2026: ok, DuckDB 2.0.1, dry-run weights
+  only, no chain transaction). Proof page:
+  https://samerows.pages.dev. 80/20 split and escrow deployment
+  remain operator steps on Alex's word. MIT licensed (LICENSE).

@@ -4,11 +4,32 @@
   "network": "test",
   "block": 8697609,
   "neurons": 3,
-  "uids": [0, 1, 2],
+  "uids": [
+    0,
+    1,
+    2
+  ],
   "mechanism_count": "2",
   "mechanism_split": "[]",
   "commit_reveal_enabled": "True",
   "weights_mechid_0": "{0: {1: 1.0}}",
   "weights_mechid_1": "{0: {2: 1.0}}",
-  "captured": "19 Dec 2026 on operator PC, commit bc9a825"
+  "captured": "19 Dec 2026 on operator PC, commit bc9a825",
+  "latest_chain_proof": {
+    "captured": "25 Dec 2026 from operator receipts, not a fresh metagraph read",
+    "live006_extrinsics": [
+      "8737034-0006",
+      "8737037-0006"
+    ],
+    "live007_staged_extrinsics": [
+      "8737154-0006",
+      "8737157-0007"
+    ],
+    "live008_staged_red_paid_0_02_extrinsics": [
+      "8737334-0006",
+      "8737337-0006"
+    ],
+    "detail": "docs/LIVE_ROUNDS_006_008.json"
+  },
+  "realtime_judge_api_health": "https://samerows-api.duckdns.org/health returned ok, DuckDB 2.0.1, dry-run weights only, checked 25 Dec 2026"
 }
