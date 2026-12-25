@@ -342,7 +342,7 @@
 /* ---------- Realtime judge test (backend, browser fallback) ---------- */
 /* Set to the deployed judge API origin, e.g.
    "https://samerows-api.duckdns.org". Empty = browser fallback only. */
-var SAMEROWS_API_BASE = "";
+var SAMEROWS_API_BASE = "https://samerows-api.duckdns.org";
 var PRESET_SQL = {
   good: "SELECT c.region, a.paid_total, COALESCE(a.order_count, 0) AS order_count FROM customers c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN status = 'paid' THEN amount END) AS paid_total, COUNT(*) AS order_count FROM orders GROUP BY customer_id) a ON a.customer_id = c.id",
   buggy: "SELECT c.region, a.paid_total, a.order_count FROM customers c JOIN (SELECT customer_id, SUM(CASE WHEN status = 'paid' THEN amount END) AS paid_total, COUNT(*) AS order_count FROM orders GROUP BY customer_id) a ON a.customer_id = c.id",
