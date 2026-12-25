@@ -81,7 +81,8 @@
   .live h2{margin-top:0}
   .live .choices{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
   .live .choices button{background:var(--card2);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer}
-  .live .choices button[aria-pressed="true"]{background:var(--accent);color:#04241d;border-color:var(--accent)}
+  .live .choices button.good[aria-pressed="true"]{background:#2563eb;color:#fff;border-color:#2563eb}
+  .live .choices button.echo[aria-pressed="true"]{background:#6b7280;color:#fff;border-color:#6b7280}
   .live .choices button.buggy[aria-pressed="true"]{background:#e5484d;color:#fff;border-color:#e5484d}
   .live label{color:var(--muted);font-weight:600}
   .live select{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
@@ -124,9 +125,9 @@
     is unreachable, this page falls back to a labelled browser
     simulation. Captured chain proof is below.</p>
     <div class="choices" role="group" aria-label="Choose a Blue rewrite">
-      <button type="button" data-rewrite="good" aria-pressed="true">Good Blue · LEFT JOIN</button>
+      <button type="button" data-rewrite="good" class="good" aria-pressed="true">Good Blue · LEFT JOIN</button>
       <button type="button" data-rewrite="buggy" class="buggy" aria-pressed="false">Buggy Blue · INNER JOIN</button>
-      <button type="button" data-rewrite="echo" aria-pressed="false">Echo Blue · original query</button>
+      <button type="button" data-rewrite="echo" class="echo" aria-pressed="false">Echo Blue · original query</button>
     </div>
     <label for="bondSelect">Blue holdback bond</label>
     <select id="bondSelect">
