@@ -23,10 +23,12 @@ UID 2 at the honest miner (plain URLs, no markdown):
       --ledger validator_ledger_live006.json \
       --receipts receipts_live006
 
-Expected: Blue slashed; slash collected first from the Blue
-coldkey holdback bond (fund it with a prior clean earning round or
-the bounty is escrowed, not payable: bounty payable is capped at
-0.8 x slash actually collected), Red earns the funded bounty,
+Expected: Blue slashed at stake max(provisional, 0.05) even if it
+does not beat the standing best (live007 paid 0 before this floor);
+slash collected first from the Blue coldkey holdback bond (fund it
+with a prior clean earning round or the bounty is escrowed, not
+payable: bounty payable is capped at 0.8 x slash actually
+collected), Red earns the funded bounty,
 mechid 1 weights non-zero burn-sink.
 Operator PC only, after weights rate limit, on Alex's word.
 """

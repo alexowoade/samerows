@@ -36,9 +36,16 @@ baseline `B`:
   unbroken surviving rewrites lower the standing-best ratchet, which
   `score_round` returns as `new_standing_best_work`.
 - If no Red breaks it: Blue score `= R`.
-- If a Red breaks it: Blue score `= -0.5R` as reward debt, first valid
-  Red earns bounty `= 0.4R`.
-- Self-falsification nets `-0.5R + 0.4R = -0.1R` in raw scores, and
+- If a Red breaks it: stake `S = max(R, BREAK_STAKE_FLOOR = 0.05)`,
+  Blue score `= -0.5S` as reward debt, first valid Red earns nominal
+  bounty `= 0.4S`. The stake floor (live007, 25 Dec 2026) means a
+  valid break of a rewrite that earned zero for not beating the
+  standing best still slashes at least 0.025 from the holdback bond
+  and funds a nominal bounty of at least 0.02; without it that break
+  paid Red exactly 0 despite a funded bond. Payable remains capped
+  at 0.8 x slash actually collected, so a fresh bondless Blue still
+  pays 0 now and the nominal bounty only escrows.
+- Self-falsification nets `-0.5S + 0.4S = -0.1S` in raw scores, and
   also loses in actual emission terms (burn-sink weights below),
   before registration costs.
 - Duplicate canonical AST hashes earn zero after the earliest commit.

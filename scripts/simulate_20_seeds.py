@@ -47,7 +47,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from samerows.ledger import RewardDebtLedger
 from samerows.mechanism import (
     BOUNTY_FACTOR, BURN_IN_CLEAN_ROUNDS, BURN_IN_EPOCHS, BURN_IN_FLOOR,
-    HOLDBACK_CAP, HOLDBACK_FRACTION, MIN_SAVING_FLOOR, SLASH_FACTOR,
+    BREAK_STAKE_FLOOR, HOLDBACK_CAP, HOLDBACK_FRACTION,
+    MIN_SAVING_FLOOR, SLASH_FACTOR,
     BlueSubmission, RedSubmission, mechanism_config, score_round,
 )
 from samerows.sandbox import duckdb_version, pinned_duckdb_version
@@ -83,6 +84,7 @@ CONFIG = {
     "bounty_factor": BOUNTY_FACTOR,
     "slash_factor": SLASH_FACTOR,
     "min_saving_floor": MIN_SAVING_FLOOR,
+    "break_stake_floor": BREAK_STAKE_FLOOR,
     "burn_in_floor": BURN_IN_FLOOR,
     "burn_in_epochs": BURN_IN_EPOCHS,
     "burn_in_clean_rounds": BURN_IN_CLEAN_ROUNDS,

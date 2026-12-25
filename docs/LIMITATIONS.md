@@ -52,6 +52,10 @@
   is abandoned the escrowed bounty is never released. That is the
   cost of making self-farming through a second coldkey collect
   zero; established Blues fund real bounties from their bond.
+  Break stake floor (live007): stake is max(provisional, 0.05), so a
+  valid break of a zero-earning rewrite slashes at least 0.025 and
+  nominal bounty is at least 0.02, payable only from bond collected;
+  fresh bondless Blue still pays 0 now.
 - Miner auth: with SAMEROWS_REQUIRE_AUTH=true, only hotkeys in
   SAMEROWS_VALIDATOR_HOTKEYS (validator permit, from metagraph
   state) may call commit/reveal; unset allowlist authorizes nobody.

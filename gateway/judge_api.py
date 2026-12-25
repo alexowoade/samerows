@@ -194,6 +194,8 @@ def create_app(rate_limit: int | None = None,
         broken = bool(red_break)
         blue_receipt = next(
             (r for r in result.receipts if r.get("role") == "blue"), {})
+        red_receipt = next(
+            (r for r in result.receipts if r.get("role") == "red"), {})
         hidden_valid = bool(blue_receipt.get("valid"))
         hidden_reason = blue_receipt.get("reason", "")
         work_before = blue_receipt.get("baseline_work")
@@ -216,6 +218,8 @@ def create_app(rate_limit: int | None = None,
                                if red_break else None),
             "blue_score": result.blue_scores.get(BLUE_UID, 0.0),
             "red_score": result.red_scores.get(RED_UID, 0.0),
+            "break_stake_r": red_receipt.get("break_stake", 0.0),
+            "slash_nominal_r": red_receipt.get("slash_nominal", 0.0),
             "slash_collected_r": result.slash_collected.get(
                 BLUE_UID, 0.0),
             "bounty_payable_r": result.bounty_payable.get(RED_UID, 0.0),
@@ -254,6 +258,8 @@ def create_app(rate_limit: int | None = None,
                                        if red_break else None),
             "blue_score": receipt["blue_score"],
             "red_score": receipt["red_score"],
+            "break_stake_r": receipt["break_stake_r"],
+            "slash_nominal_r": receipt["slash_nominal_r"],
             "slash_collected_r": receipt["slash_collected_r"],
             "bounty_payable_r": receipt["bounty_payable_r"],
             "bounty_escrowed_r": receipt["bounty_escrowed_r"],

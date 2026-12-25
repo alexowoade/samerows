@@ -12,9 +12,16 @@ executemany under the declared DDL, so constraint violations fail to build
 and earn zero. No SQL text is ever built from Red input.
 
 Self-falsification must lose money in actual emission terms, not just raw
-scores: a broken Blue scores -SLASH_FACTOR x provisional, the first valid
-Red earns a nominal BOUNTY_FACTOR x provisional bounty, and weights are
+scores: a broken Blue scores -SLASH_FACTOR x stake, the first valid
+Red earns a nominal BOUNTY_FACTOR x stake bounty, and weights are
 capped proportional to score with the remainder routed to the burn UID.
+Stake is max(provisional, BREAK_STAKE_FLOOR): a valid break always puts
+at least the minimum saving floor at risk, even when the rewrite earned
+zero for failing to beat the standing best (live007: rows_differ with
+provisional 0 paid Red exactly 0 despite a funded holdback bond, which
+made breaking a non-earning incorrect rewrite worthless). The floor
+stake is collected from the holdback bond first, exactly like any other
+slash, so a fresh bondless Blue still funds no payable bounty.
 
 Two-coldkey self-farming fix: slash debt against an abandonable fresh
 Blue coldkey is NOT collected money, so it does not fund a bounty.
@@ -44,6 +51,17 @@ from .sandbox import (check_counterexample, duckdb_version,
 BOUNTY_FACTOR = 0.4
 SLASH_FACTOR = 0.5
 MIN_SAVING_FLOOR = 0.05
+# Minimum stake a valid Red break puts at risk, in provisional-reward
+# units: stake = max(provisional, BREAK_STAKE_FLOOR), so slash is at
+# least 0.5 x 0.05 = 0.025 and nominal bounty at least 0.4 x 0.05 =
+# 0.02 even when provisional is 0 (below saving floor / standing best
+# not beaten). Payable still requires slash actually collected from
+# the holdback bond (cap 0.8 x collected), so the floor creates no
+# money from a fresh coldkey: bondless break pays 0 now, nominal
+# bounty escrows against real debt repayment only. Self-attack stays
+# negative because payable <= 0.8 x seized < seized whenever seized
+# is positive, at any provisional including zero.
+BREAK_STAKE_FLOOR = MIN_SAVING_FLOOR
 MAX_COUNTEREXAMPLE_ROWS = 50
 # Disposable-coldkey burn-in: a brand-new coldkey's provisional reward
 # is capped at BURN_IN_FLOOR of its saving, ramping to full over
@@ -80,6 +98,7 @@ def mechanism_config() -> dict:
         "bounty_factor": BOUNTY_FACTOR,
         "slash_factor": SLASH_FACTOR,
         "min_saving_floor": MIN_SAVING_FLOOR,
+        "break_stake_floor": BREAK_STAKE_FLOOR,
         "burn_in_floor": BURN_IN_FLOOR,
         "burn_in_epochs": BURN_IN_EPOCHS,
         "burn_in_clean_rounds": BURN_IN_CLEAN_ROUNDS,
@@ -117,17 +136,24 @@ def burn_in_multiplier(age_epochs: int | None,
     return BURN_IN_FLOOR + (1.0 - BURN_IN_FLOOR) * maturity
 
 
-def scaled_red_bounty(reward: float, total_blue_provisional: float) -> float:
+def scaled_red_bounty(stake: float, total_blue_provisional: float) -> float:
     """Bounty scaled by 1/max(1, S_B), S_B = total Blue provisional.
 
+    Stake is max(provisional, BREAK_STAKE_FLOOR) for the broken Blue.
     Crowded-Blue threshold: without scaling, when S_B > 1 the Blue
     pool weight denominator grows while a lone Red bounty keeps its
     full capped share of mechid 1, so at a 50/50 split self-
     falsification can turn positive. Scaling the bounty by the same
-    denominator keeps Red emission <= 0.5*0.4R/max(1,S_B) against a
-    Blue slash worth 0.5*0.5R/max(1,S_B): negative for every S_B.
+    denominator keeps Red emission <= 0.5*0.4*stake/max(1,S_B)
+    against a Blue slash worth 0.5*0.5*stake/max(1,S_B): negative
+    for every S_B, including provisional 0 at the stake floor.
     """
-    return BOUNTY_FACTOR * reward / max(1.0, total_blue_provisional)
+    return BOUNTY_FACTOR * stake / max(1.0, total_blue_provisional)
+
+
+def break_stake(provisional: float) -> float:
+    """Stake a valid break puts at risk for one Blue submission."""
+    return max(provisional, BREAK_STAKE_FLOOR)
 
 
 def settle_provisional(entries: list[dict]) -> dict[int, float]:
@@ -348,6 +374,7 @@ def score_round(
         result.receipts.append(receipt)
 
     broken: set[int] = set()
+    broken_stake: dict[int, float] = {}
     bounty_events: list[dict] = []  # {red_uid, target_uid, nominal, receipt}
     seen_counterexamples: set[str] = set()
     for red in sorted(reds, key=lambda r: r.commit_order):
@@ -376,9 +403,18 @@ def score_round(
         receipt["reason"] = reason
         if is_break:
             broken.add(target.uid)
+            # Stake floor: provisional 0 (below saving floor, standing
+            # best not beaten) must not make a valid break worthless
+            # or leave a funded bond unseized (live007). Slash and
+            # nominal bounty both derive from stake; payable remains
+            # capped at 0.8 x slash actually collected below.
+            stake = break_stake(provisional.get(target.uid, 0.0))
+            broken_stake[target.uid] = stake
             total_blue = sum(provisional.values())
-            bounty = scaled_red_bounty(
-                provisional.get(target.uid, 0.0), total_blue)
+            bounty = scaled_red_bounty(stake, total_blue)
+            receipt["blue_provisional"] = provisional.get(target.uid, 0.0)
+            receipt["break_stake"] = stake
+            receipt["slash_nominal"] = SLASH_FACTOR * stake
             receipt["blue_provisional_total"] = total_blue
             receipt["bounty_scale"] = 1.0 / max(1.0, total_blue)
             if red.coldkey and earning_coldkeys.get(red.coldkey, red.uid) != red.uid:
@@ -397,7 +433,8 @@ def score_round(
 
     for uid, reward in provisional.items():
         result.blue_scores[uid] = (
-            -SLASH_FACTOR * reward if uid in broken else reward)
+            -SLASH_FACTOR * broken_stake[uid]
+            if uid in broken else reward)
 
     penalties = non_reveal_penalties or {}
     # Combined view kept for API compatibility; blue/red stay separate so

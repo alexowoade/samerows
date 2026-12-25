@@ -9,8 +9,10 @@ SameRows is a Bittensor Track 1 subnet (Finney testnet NetUID 746) where two min
 - **Red Falsifiers** earn bounties by submitting tiny counterexample row
   sets that break a Blue rewrite.
 
-Only rewrites nobody can break earn. A broken Blue is slashed 0.5R and
-the Red bounty is 0.4R, payable only from slash actually collected:
+Only rewrites nobody can break earn. A broken Blue is slashed 0.5S and
+the Red bounty is 0.4S, where stake S = max(R, 0.05) so breaking a
+zero-earning incorrect rewrite still pays from its bond; payable only
+from slash actually collected:
 Blue earnings fund a per-coldkey holdback bond, the slash seizes that
 bond first, bounty payable is capped at 0.8 x slash collected, and any
 remainder is escrowed until the target coldkey repays slash debt from
