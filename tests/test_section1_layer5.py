@@ -72,7 +72,10 @@ def test_shared_coldkey_pays_earning_uid_not_lowest():
 def test_blue_slash_debt_repays_before_red_bounty_same_coldkey():
     # Pre-existing coldkey debt: Red bounty first repays it, exact UID.
     from samerows.ledger import RewardDebtLedger
-    ledger = RewardDebtLedger(debt={"ck:ckR": 0.05})
+    # Target Blue bond funded, so bounty is payable from collected
+    # slash and then repays Red coldkey's pre-existing debt.
+    ledger = RewardDebtLedger(debt={"ck:ckR": 0.05},
+                              holdback={"ck:ckB": 0.5})
     blues = [BlueSubmission(uid=2, sql=BUGGY_REWRITE, commit_order=1,
                             coldkey="ckB")]
     reds = [RedSubmission(uid=9,
@@ -292,9 +295,14 @@ def test_validator_loop_end_to_end_burn_and_receipt_chain(tmp_path):
         block_hash="0xabc123", hidden_databases=HIDDEN_DATABASES)
     assert receipt["seed"] == derive_seed("0xabc123", "r1")
     assert receipt["blue_scores"]["1"] < 0          # buggy, slashed
-    assert receipt["red_scores"]["2"] > 0           # break paid
+    assert receipt["red_scores"]["2"] > 0           # nominal bounty
     assert receipt["blue_weights_mechid_0"] == {"0": 1.0}
-    assert float(receipt["red_weights_mechid_1"]["2"]) > 0
+    # Fresh Blue coldkey, no holdback bond: bounty escrowed, not
+    # payable, mechid 1 burns (two-coldkey self-farming fix).
+    assert receipt["bounty_payable"]["2"] == 0.0
+    assert receipt["bounty_escrowed"]["2"] > 0
+    assert receipt["red_weights_mechid_1"] == {"0": 1.0}
+    assert receipt["duckdb_version"] and receipt["config_hash"]
     assert receipt["weight_outcomes"]["0"]["dry_run"] is True
     assert receipt["weight_outcomes"]["1"]["mechid"] == 1
     assert receipt["signature"] and receipt["receipt_hash"]
@@ -345,8 +353,10 @@ def test_non_reveal_penalty_debt_blocks_same_round_earnings():
         non_reveal_penalties={7: penalty},
         non_reveal_penalty_coldkeys={7: "ckA"})
     assert clean.adjusted_blue[5] > 0
+    # Penalty repays first; holdback withholds half the remainder in
+    # both rounds, so the adjusted difference is half the penalty.
     assert penalised.adjusted_blue[5] == pytest.approx(
-        clean.adjusted_blue[5] + penalty)
+        clean.adjusted_blue[5] + penalty / 2)
     assert penalised.scores[7] == penalty
     assert 7 not in penalised.blue_weights
     # A penalty larger than the earning leaves residual coldkey debt

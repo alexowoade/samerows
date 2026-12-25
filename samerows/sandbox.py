@@ -11,14 +11,59 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
+from importlib import metadata as _metadata
 from collections import Counter
 from dataclasses import dataclass, field
 
 import sqlglot
 from sqlglot import exp
 from sqlglot.optimizer.simplify import simplify
+
+# One DuckDB version per round, enforced, not assumed. Logical work
+# differs between versions (optimizer plan shapes), so a validator on
+# any other version must refuse rather than silently score with
+# different numbers. Default matches requirements.txt / published
+# benchmark; an operator whose machine cannot run it (2.0.1 wheel
+# dies with Illegal instruction on the operator PC) pins the version
+# that runs there via SAMEROWS_PINNED_DUCKDB_VERSION=1.4.1, and that
+# pin lands in every receipt and config hash. Numbers from different
+# pins are never mixed.
+DEFAULT_PINNED_DUCKDB_VERSION = "2.0.1"
+PINNED_DUCKDB_ENV = "SAMEROWS_PINNED_DUCKDB_VERSION"
+
+
+def pinned_duckdb_version() -> str:
+    return os.environ.get(PINNED_DUCKDB_ENV,
+                          DEFAULT_PINNED_DUCKDB_VERSION).strip()
+
+
+def duckdb_version() -> str | None:
+    """Installed DuckDB version from package metadata.
+
+    Metadata only: importing duckdb in the parent could crash a
+    machine where the wheel's native code is unsupported; the worker
+    subprocess is where DuckDB actually runs.
+    """
+    try:
+        return _metadata.version("duckdb")
+    except _metadata.PackageNotFoundError:
+        return None
+
+
+def duckdb_pin_error() -> str | None:
+    """None when installed == pinned, else a stable reason code."""
+    installed = duckdb_version()
+    pinned = pinned_duckdb_version()
+    if installed != pinned:
+        return (f"duckdb_version_mismatch: installed {installed} "
+                f"!= pinned {pinned} (set {PINNED_DUCKDB_ENV} to the "
+                f"version this validator runs, and regenerate "
+                f"benchmark numbers under that pin)")
+    return None
+
 
 MAX_SQL_CHARS = 20000
 MAX_VALUES_ROWS = 20
@@ -43,6 +88,9 @@ ALLOWED_FUNCTIONS = {
 FORBIDDEN_NODES = (
     exp.Command, exp.Create, exp.Drop, exp.Insert, exp.Update, exp.Delete,
     exp.Alter, exp.Copy, exp.Pragma, exp.Set, exp.Anonymous, exp.Into,
+    # TABLESAMPLE / USING SAMPLE: nondeterministic row subset, never a
+    # valid equivalent rewrite (sqlglot parses both to TableSample).
+    exp.TableSample,
 )
 
 
@@ -53,6 +101,7 @@ class EvalResult:
     logical_work: int = 0
     canonical_hash: str = ""
     rows: tuple = field(default=(), compare=False)
+    duckdb_version: str | None = None
 
 
 def _cte_names(tree) -> set[str]:
@@ -241,6 +290,9 @@ def run_query(setup: list[str], sql: str, timeout_s: float = 2.0,
     """Run one query in a disposable worker. Returns rows + schema +
     logical work, or {"error": ...} including on timeout. Counterexample
     rows travel structurally in rows_by_table, never as SQL text."""
+    pin_error = duckdb_pin_error()
+    if pin_error:
+        return {"error": pin_error}
     try:
         proc = subprocess.run(
             [sys.executable, "-m", "samerows.worker"],
@@ -296,7 +348,7 @@ def evaluate_rewrite(
             return EvalResult(False, f"result_mismatch_db_{idx}", canonical_hash=digest)
         total_work += int(cand["logical_work"])
         last_rows = tuple(tuple(tuple(c) for c in row) for row in cand["rows"])
-    return EvalResult(True, "ok", logical_work=total_work, canonical_hash=digest, rows=last_rows)
+    return EvalResult(True, "ok", logical_work=total_work, canonical_hash=digest, rows=last_rows, duckdb_version=duckdb_version())
 
 
 def original_work(
@@ -335,6 +387,12 @@ def check_counterexample(
     if "error" in orig:
         return False, f"original_error: {orig['error']}"
     if "error" in cand:
+        # A wall-clock timeout proves only that this machine was slow;
+        # counting it as a break would slash an honest Blue on a
+        # loaded validator. Deterministic candidate errors (bad
+        # column, type error on Red rows) remain breaks.
+        if cand["error"] == "timeout":
+            return False, "candidate_timeout_not_a_break"
         return True, f"candidate_error: {cand['error']}"
     if orig.get("schema") != cand.get("schema"):
         return True, "schema_differ"

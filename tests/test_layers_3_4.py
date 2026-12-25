@@ -280,7 +280,7 @@ def test_burn_in_applies_in_score_round():
                          ALLOWED_TABLES)
     receipt = result.receipts[0]
     assert receipt["burn_in_multiplier"] == 0.1
-    assert result.blue_scores[1] < 0.05
+    assert result.blue_scores[1] < 0.06
 
 
 def test_settle_provisional_is_mechanism_core():

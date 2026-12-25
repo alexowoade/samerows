@@ -1,4 +1,4 @@
-"""Chain adapter, verified against bittensor 11.3.15.
+"""Chain adapter, verified against bittensor 11.3.15 installed 19 Dec 2026.
 
 Verified surface:
 - btcli 11.3.15; testnet reachable, block 8693830 at verification time
@@ -61,12 +61,27 @@ def _call_first(sub, candidates):
     return None
 
 def read_current_block(sub) -> int:
-    # v11: sub.block property (also finalized_block); older: get_current_block()
-    for name in ("block","finalized_block","get_current_block","current_block"):
+    for name in ("block","get_current_block","current_block"):
         v=getattr(sub,name,None)
         if v is None: continue
         return int(v() if callable(v) else v)
-    raise RuntimeError("subtensor exposes no block/finalized_block/get_current_block")
+    raise RuntimeError("subtensor exposes no block/get_current_block")
+
+def read_finalized_block(sub) -> int:
+    """Agreed finalized block number for seed derivation.
+
+    Validators must derive the hidden-database seed from the same
+    finalized block, not each validator's own current head (heads
+    differ, forks happen). Prefer the finalized head; fall back to
+    current block only when the SDK exposes no finalized reader,
+    and callers record which block number they used in the receipt.
+    """
+    for name in ("finalized_block","get_finalized_block",
+                 "finalized_head","get_finalized_head"):
+        v=getattr(sub,name,None)
+        if v is None: continue
+        return int(v() if callable(v) else v)
+    return read_current_block(sub)
 
 def _extract_block_hash(value):
     """Normalize SDK block-hash shapes to a 0x hex string, or None.
@@ -119,8 +134,9 @@ def read_block_hash(sub, block: int) -> str:
     Tries the substrate interface first (v11 wraps it), then legacy
     and namespaced readers. Each candidate is isolated: a surface
     that exists but errors never blocks the next one. The
-    deterministic ``block:<n>`` tag is only a last resort and is
-    never dressed up as a hash.
+    No predictable ``block:<n>`` fallback: a seed anyone can compute
+    before commits close defeats commit-reveal, so failure to read a
+    real 32-byte hash raises instead of fabricating a tag.
     """
     candidates = [
         ("substrate.get_block_hash", (block,), {}),
@@ -154,7 +170,9 @@ def read_block_hash(sub, block: int) -> str:
         got = _extract_block_hash(value)
         if got:
             return got
-    return f"block:{block}"
+    raise RuntimeError(
+        f"no real block hash readable for block {block}; refusing "
+        "predictable block:<n> seed fallback")
 
 def read_metagraph(sub, netuid: int):
     v=_call_first(sub,[("subnets.metagraph",(),{"netuid":netuid}),

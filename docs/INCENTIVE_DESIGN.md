@@ -104,8 +104,17 @@ cap. Same input, same score, on every validator.
 mechid 0 pays Blue optimizers, mechid 1 pays Red falsifiers. The
 on-chain split is currently equal 50/50 (set live 19 Dec 2026,
 extrinsic 8697044-0006). With burn-sink capped weights, a lone break
-with bounty 0.4R captures only that fraction of the Red pool, so
-self-falsification loses in emission terms even at 50/50. Recommended
+with bounty 0.4R captures only that fraction of the Red pool.
+Slash debt alone does not fund that bounty: debt against an
+abandonable fresh Blue coldkey is uncollected, so a two-coldkey
+attacker (fresh Blue, second Red) would otherwise collect 0.4R per
+round while the slash is never paid. Bounty payable is therefore
+capped at 0.8 x slash actually collected from the target coldkey's
+holdback bond (half of adjusted Blue earnings withheld, cap 0.5,
+seized first on a break); any remainder is escrowed and released
+only as the target repays slash debt from later earnings. Fresh
+Blue self-farming collects zero at 50/50 or 80/20, whoever owns the
+keys. Cost: breaking a bondless fresh Blue pays Red nothing now. Recommended
 owner action, pending Alex running it on his terminal: move the split
 to 80% Blue / 20% Red so Red bounties are bounded further below Blue
 slashes in emitted alpha. Not yet changed on chain; this document does

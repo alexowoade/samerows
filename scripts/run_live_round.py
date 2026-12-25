@@ -41,7 +41,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from neurons.chain import ChainAdapter, env_config
 from neurons.validator_loop import (LiveChainReader, MinerInfo,
-                                    ValidatorLoop, derive_seed)
+                                    ValidatorLoop, derive_seed,
+                                    is_real_block_hash)
+from samerows.sandbox import duckdb_pin_error
 from samerows.task_bank import rotate_task
 from samerows.tasks import ALLOWED_TABLES, DDL, ORIGINAL_SQL
 
@@ -80,7 +82,9 @@ def _merge_discovered(miners: list[MinerInfo],
                         else found.age_epochs),
             clean_rounds=(miner.clean_rounds
                           if miner.clean_rounds is not None
-                          else found.clean_rounds)))
+                          else found.clean_rounds),
+            validator_permit=(miner.validator_permit
+                              or found.validator_permit)))
     return merged
 
 
@@ -109,10 +113,14 @@ def main() -> int:
     parser.add_argument("--discover", action="store_true",
                         help="discover miners/block hash from live chain")
     parser.add_argument("--block-hash", default="",
-                        help="post-commit finalized block hash; with "
-                             "--discover it is read live after commits "
-                             "are not possible, so pass the latest "
-                             "finalized hash here for local rounds")
+                        help="post-commit finalized block hash (64 hex); "
+                             "required for --live unless --discover "
+                             "reads it after Blue commits")
+    parser.add_argument("--block-number", type=int, default=None,
+                        help="agreed finalized block number; with "
+                             "--discover its hash is read after Blue "
+                             "commits, so every validator derives the "
+                             "same seed")
     parser.add_argument("--live", action="store_true",
                         help="submit weights on chain (also requires "
                              "SAMEROWS_DRY_RUN=false)")
@@ -130,6 +138,9 @@ def main() -> int:
     rotate = args.rotate or args.task_seed is not None
     task_seed = args.task_seed if args.task_seed is not None else 0
 
+    pin_error = duckdb_pin_error()
+    if pin_error:
+        raise SystemExit(pin_error)
     cfg = env_config()
     dry_run = not (args.live and not cfg["dry_run"])
     if args.live and dry_run:
@@ -152,8 +163,25 @@ def main() -> int:
         red_miners = (_merge_discovered(red_miners, discovered_all)
                       if red_miners else discovered)
         if not block_hash:
-            # Fetched by ValidatorLoop only after BLUE_COMMIT closes.
-            block_hash_provider = reader.current_block
+            # Fetched by ValidatorLoop only after BLUE_COMMIT closes:
+            # agreed finalized block number when given, else the
+            # finalized head at that moment.
+            if args.block_number is not None:
+                block_hash_provider = (
+                    lambda: reader.block_hash_at(args.block_number))
+            else:
+                block_hash_provider = reader.current_block
+    if not dry_run and not is_real_block_hash(block_hash) \
+            and block_hash_provider is None:
+        raise SystemExit(
+            "refusing live round without a real finalized block hash: "
+            "pass --discover (hash read after Blue commits) or "
+            "--block-hash <64-hex finalized hash>. A placeholder seed "
+            "is predictable and must never submit weights.")
+    if block_hash and not is_real_block_hash(block_hash) and not dry_run:
+        raise SystemExit(
+            f"refusing live round: --block-hash is not a real "
+            f"32-byte hash: {block_hash!r}")
     if not block_hash and block_hash_provider is None:
         block_hash = f"local-dry-run-{args.round_id}"
         print("no block hash supplied; using local placeholder seed "

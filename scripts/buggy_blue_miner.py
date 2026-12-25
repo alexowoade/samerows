@@ -1,8 +1,14 @@
 """Deliberately buggy Blue miner for the live006 Red-break round.
 
-Demo task only: /blue/commit always commits BUGGY_REWRITE (inner
-join drops customers with no orders), /red/commit delegates to the
-real Red engine. Run on a second port beside the honest miner:
+STAGED round: the bug is planted, label it as staged in any proof.
+Demo task only: /blue/commit always commits BUGGY_STATUS_REWRITE
+(status NOT IN ('open','void') counts non-paid statuses as paid;
+passes hidden generated databases, which only contain
+paid/open/void, and Red breaks it with any other status). The older
+inner-join BUGGY_REWRITE cannot be used live: generated hidden
+databases contain a customer with no orders, so the validator
+rejects it during Blue validation before Red can target it.
+/red/commit delegates to the real Red engine. Run on a second port beside the honest miner:
 
   SAMEROWS_REQUIRE_AUTH=true PYTHONPATH=. uvicorn \
       scripts.buggy_blue_miner:app --port 8093
@@ -17,8 +23,11 @@ UID 2 at the honest miner (plain URLs, no markdown):
       --ledger validator_ledger_live006.json \
       --receipts receipts_live006
 
-Expected: Blue slashed into coldkey debt, Red earns bounty,
-mechid 1 weights non-zero burn-sink (e.g. {2: 0.16, 0: 0.84}).
+Expected: Blue slashed; slash collected first from the Blue
+coldkey holdback bond (fund it with a prior clean earning round or
+the bounty is escrowed, not payable: bounty payable is capped at
+0.8 x slash actually collected), Red earns the funded bounty,
+mechid 1 weights non-zero burn-sink.
 Operator PC only, after weights rate limit, on Alex's word.
 """
 from __future__ import annotations
@@ -32,17 +41,21 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from pydantic import BaseModel
 
 from samerows.red_engine import find_counterexample
 from samerows.sandbox import commit_hash
-from samerows.tasks import BUGGY_REWRITE
+from samerows.tasks import BUGGY_STATUS_REWRITE
 
 app = FastAPI(title="SameRows buggy Blue miner (live006)")
 if os.environ.get("SAMEROWS_REQUIRE_AUTH", "").lower() in ("1", "true"):
-    from neurons.auth import add_auth_middleware, sr25519_verifier
-    add_auth_middleware(app, sr25519_verifier)
+    from neurons.auth import (add_auth_middleware,
+                              authorized_hotkeys_from_env,
+                              sr25519_verifier)
+    add_auth_middleware(
+        app, sr25519_verifier,
+        authorized_hotkeys=authorized_hotkeys_from_env() or set())
 
 _commits: dict[str, dict] = {}
 
@@ -71,12 +84,17 @@ class RevealTask(BaseModel):
     role: str
 
 
-def _store(role, uid, round_id, payload_obj):
+def _requester_hotkey(request):
+    return getattr(getattr(request, "state", None), "hotkey", None)
+
+
+def _store(role, uid, round_id, payload_obj, requester_hotkey=None):
     payload = json.dumps(payload_obj, sort_keys=True)
     salt = secrets.token_hex(16)
     digest = commit_hash(uid, salt, payload)
     _commits[f"{role}:{round_id}:{uid}"] = {
-        "salt": salt, "payload": payload, "digest": digest}
+        "salt": salt, "payload": payload, "digest": digest,
+        "requester_hotkey": requester_hotkey}
     return {"commit_hash": digest, "uid": uid, "role": role}
 
 
@@ -87,27 +105,33 @@ def health() -> dict:
 
 
 @app.post("/blue/commit")
-def blue_commit(task: BlueCommitTask) -> dict:
+def blue_commit(task: BlueCommitTask, request: Request) -> dict:
     return _store("blue", task.uid, task.round_id,
-                  {"rewrite_sql": BUGGY_REWRITE})
+                  {"rewrite_sql": BUGGY_STATUS_REWRITE},
+                  _requester_hotkey(request))
 
 
 @app.post("/red/commit")
-def red_commit(task: RedCommitTask) -> dict:
+def red_commit(task: RedCommitTask, request: Request) -> dict:
     result = find_counterexample(task.original_sql, task.target_sql,
                                  list(task.ddl), task.allowed_tables)
     rows = result["rows_by_table"] if result else {}
     stored = _store("red", task.uid, task.round_id, {
         "target_canonical_hash": task.target_canonical_hash,
-        "rows_by_table": rows})
+        "rows_by_table": rows}, _requester_hotkey(request))
     return {**stored, "found": bool(result),
             "target_canonical_hash": task.target_canonical_hash}
 
 
 @app.post("/reveal")
-def reveal(task: RevealTask) -> dict:
-    entry = _commits.pop(f"{task.role}:{task.round_id}:{task.uid}", None)
+def reveal(task: RevealTask, request: Request) -> dict:
+    key = f"{task.role}:{task.round_id}:{task.uid}"
+    entry = _commits.get(key)
     if entry is None:
         return {"revealed": False, "reason": "no_commit_stored"}
+    bound = entry.get("requester_hotkey")
+    if bound is not None and _requester_hotkey(request) != bound:
+        return {"revealed": False, "reason": "reveal_hotkey_mismatch"}
+    _commits.pop(key, None)
     return {"revealed": True, "salt": entry["salt"],
             "payload": entry["payload"]}

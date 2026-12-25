@@ -33,6 +33,11 @@ def smoke(netuid: int = 746, network: str = "test") -> dict:
             or getattr(bt, "subtensor")
         sub = subtensor_cls(network=network)
         block = read_current_block(sub)
+        try:
+            block_hash = read_block_hash(sub, block)
+        except Exception as exc:
+            # No predictable fallback tag; report unreadable honestly.
+            block_hash = f"unreadable: {exc}"[:200]
         metagraph = read_metagraph(sub, netuid)
         hotkeys = list(getattr(metagraph, "hotkeys", []) or [])
         coldkeys = list(getattr(metagraph, "coldkeys", []) or [])
@@ -41,7 +46,7 @@ def smoke(netuid: int = 746, network: str = "test") -> dict:
             "netuid": netuid,
             "network": network,
             "block": block,
-            "block_hash": read_block_hash(sub, block),
+            "block_hash": block_hash,
             "neurons": len(hotkeys),
             "uids": list(range(len(hotkeys))),
             "hotkeys": [str(h) for h in hotkeys],

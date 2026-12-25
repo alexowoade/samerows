@@ -18,6 +18,7 @@ when a signer is configured.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import time
@@ -28,12 +29,14 @@ import httpx
 
 from neurons.auth import sign_headers
 from neurons.chain import (ChainAdapter, env_config, read_block_hash,
-                           read_current_block, read_metagraph)
+                           read_finalized_block, read_metagraph)
 from samerows.generator import generate_databases
 from samerows.ledger import RewardDebtLedger
-from samerows.mechanism import BlueSubmission, RedSubmission, score_round
+from samerows.mechanism import (BlueSubmission, RedSubmission,
+                                config_hash, mechanism_config, score_round)
 from samerows.round_state import RoundStateMachine
-from samerows.sandbox import canonical_hash
+from samerows.sandbox import (canonical_hash, duckdb_pin_error,
+                              duckdb_version, pinned_duckdb_version)
 
 
 @dataclass
@@ -44,6 +47,21 @@ class MinerInfo:
     coldkey: str = ""
     age_epochs: int | None = None
     clean_rounds: int | None = None
+    validator_permit: bool = False
+
+
+def is_real_block_hash(value) -> bool:
+    """True only for a 32-byte hex hash, never a placeholder tag."""
+    if not isinstance(value, str):
+        return False
+    body = value[2:] if value.lower().startswith("0x") else value
+    if len(body) != 64:
+        return False
+    try:
+        int(body, 16)
+    except ValueError:
+        return False
+    return True
 
 
 def derive_seed(block_hash: str, round_id: str) -> int:
@@ -84,9 +102,16 @@ class LiveChainReader:
         return self._subtensor
 
     def current_block(self) -> tuple[int, str]:
+        """(finalized block number, its real hash) for seed derivation."""
         sub = self._connect()
-        block = read_current_block(sub)
+        block = read_finalized_block(sub)
         return block, read_block_hash(sub, block)
+
+    def block_hash_at(self, block: int) -> tuple[int, str]:
+        """Hash at an agreed finalized block number (all validators
+        pass the same number, so all derive the same seed)."""
+        sub = self._connect()
+        return int(block), read_block_hash(sub, int(block))
 
     def miners(self) -> list[MinerInfo]:
         sub = self._connect()
@@ -94,6 +119,7 @@ class LiveChainReader:
         hotkeys = list(getattr(metagraph, "hotkeys", []) or [])
         coldkeys = list(getattr(metagraph, "coldkeys", []) or [])
         axons = list(getattr(metagraph, "axons", []) or [])
+        permits = list(getattr(metagraph, "validator_permit", []) or [])
         out = []
         for uid, hotkey in enumerate(hotkeys):
             endpoint = ""
@@ -105,7 +131,9 @@ class LiveChainReader:
                     endpoint = f"http://{ip}:{port}"
             out.append(MinerInfo(
                 uid=uid, endpoint=endpoint, hotkey=str(hotkey),
-                coldkey=str(coldkeys[uid]) if uid < len(coldkeys) else ""))
+                coldkey=str(coldkeys[uid]) if uid < len(coldkeys) else "",
+                validator_permit=bool(permits[uid])
+                if uid < len(permits) else False))
         return out
 
 
@@ -129,11 +157,22 @@ class ValidatorLoop:
             self.signer = getattr(self.chain, "signer", None)
         self.ledger = (RewardDebtLedger.load(self.ledger_path)
                        if self.ledger_path else RewardDebtLedger())
+        # Standing best is per task {task_id: {task_id, sql, work}};
+        # a legacy bare standing_best_work number is dropped, never
+        # compared across databases.
+        self.standing_best_by_task: dict[str, dict] = {}
         self.standing_best_work: int | None = None
+        # Clean rounds per coldkey, validator-tracked for burn-in:
+        # live rounds must supply this, never miner self-report.
+        self.clean_rounds_by_coldkey: dict[str, int] = {}
         self._prev_receipt_hash = ""
         if self.state_path and Path(self.state_path).exists():
             state = json.loads(Path(self.state_path).read_text())
-            self.standing_best_work = state.get("standing_best_work")
+            self.standing_best_by_task = dict(
+                state.get("standing_best_by_task") or {})
+            self.clean_rounds_by_coldkey = {
+                str(k): int(v) for k, v in
+                (state.get("clean_rounds_by_coldkey") or {}).items()}
             self._prev_receipt_hash = state.get("prev_receipt_hash", "")
         self._client = self.http_client or httpx.Client(
             timeout=self.timeout_s)
@@ -160,7 +199,15 @@ class ValidatorLoop:
                   block_hash_provider=None,
                   histograms: dict | list | None = None,
                   hidden_database_factory=None,
+                  task_id: str = "",
                   ) -> dict:
+        pin_error = duckdb_pin_error()
+        if pin_error:
+            raise RuntimeError(pin_error)
+        if not task_id:
+            task_id = hashlib.sha256(
+                (original_sql + "\n" + "\n".join(ddl)).encode()
+            ).hexdigest()[:16]
         machine = RoundStateMachine()
         errors: list[dict] = []
 
@@ -180,11 +227,22 @@ class ValidatorLoop:
 
         # Seed only now exists: provider invoked strictly AFTER
         # BLUE_COMMIT closes, before BLUE_REVEAL.
+        block_number = None
         if block_hash_provider is not None:
             provided = block_hash_provider()
-            block_hash = provided[1] if isinstance(provided, tuple) else provided
+            if isinstance(provided, tuple):
+                block_number, block_hash = provided
+            else:
+                block_hash = provided
         if not block_hash:
             raise ValueError("block_hash or block_hash_provider required")
+        if not self.dry_run and not is_real_block_hash(block_hash):
+            raise ValueError(
+                "live round requires a real finalized block hash; "
+                f"placeholder/predictable seed refused: {block_hash!r}")
+        seed_source = ("finalized_block_hash"
+                       if is_real_block_hash(block_hash)
+                       else "placeholder_dry_run_only")
         seed = derive_seed(block_hash, round_id)
         # Canonical derivation, post-commit only: explicit databases
         # (tests) > task factory(seed) (rotated task-bank rounds) >
@@ -213,11 +271,21 @@ class ValidatorLoop:
                     continue
                 payload = json.loads(resp["payload"])
                 order = machine.commits[("blue", miner.uid)].order
+                # Burn-in inputs are validator-supplied: tracked
+                # clean rounds per coldkey (0 for a fresh coldkey, so
+                # it never gets the full multiplier by omission).
+                # Age stays None when the metagraph reader cannot
+                # supply it; clean-round history alone drives the
+                # ramp rather than pinning everyone at the floor.
+                clean = miner.clean_rounds
+                if clean is None and miner.coldkey:
+                    clean = self.clean_rounds_by_coldkey.get(
+                        miner.coldkey, 0)
                 blues.append(BlueSubmission(
                     uid=miner.uid, sql=payload["rewrite_sql"],
                     commit_order=order, coldkey=miner.coldkey,
                     age_epochs=miner.age_epochs,
-                    clean_rounds=miner.clean_rounds))
+                    clean_rounds=clean))
             except Exception as exc:
                 errors.append({"role": "blue_reveal", "uid": miner.uid,
                                "error": str(exc)[:300]})
@@ -285,13 +353,36 @@ class ValidatorLoop:
             uid: (blue_by_uid.get(uid) or red_by_uid.get(uid)
                   or MinerInfo(uid, "")).coldkey
             for uid in penalties}
+        # Snapshot inputs so the receipt can be re-executed exactly:
+        # submissions (with burn-in inputs), ledger before, standing
+        # best before. Revealed SQL/rows are already public to Reds.
+        ledger_before = {
+            "debt": self.ledger.to_dict(),
+            "holdback": {str(k): v for k, v in
+                         self.ledger.holdback.items()},
+            "pending_bounties": copy.deepcopy(
+                self.ledger.pending_bounties),
+        }
+        standing_best_before = copy.deepcopy(
+            self.standing_best_by_task.get(task_id))
         result = score_round(
             original_sql, ddl, databases, blues, reds, allowed_tables,
-            standing_best_work=self.standing_best_work, ledger=self.ledger,
+            standing_best=self.standing_best_by_task.get(task_id),
+            task_id=task_id, ledger=self.ledger,
             non_reveal_penalties=penalties,
             non_reveal_penalty_coldkeys=penalty_coldkeys)
-        if result.new_standing_best_work is not None:
+        if result.new_standing_best is not None:
+            self.standing_best_by_task[task_id] = result.new_standing_best
             self.standing_best_work = result.new_standing_best_work
+        # Clean round = valid, unbroken, earning Blue for that coldkey.
+        for blue in blues:
+            if not blue.coldkey:
+                continue
+            if result.blue_scores.get(blue.uid, 0.0) > 0:
+                self.clean_rounds_by_coldkey[blue.coldkey] = (
+                    self.clean_rounds_by_coldkey.get(blue.coldkey, 0) + 1)
+            elif result.blue_scores.get(blue.uid, 0.0) < 0:
+                self.clean_rounds_by_coldkey[blue.coldkey] = 0
 
         # Dual-mechanism weights, burn fallback already in the dicts.
         weight_outcomes = {}
@@ -305,10 +396,37 @@ class ValidatorLoop:
             "netuid": self.chain.netuid,
             "network": self.chain.network,
             "block_hash": block_hash,
+            "block_number": block_number,
+            "seed_source": seed_source,
             "seed": seed,
+            "task_id": task_id,
+            "duckdb_version": duckdb_version(),
+            "duckdb_pinned": pinned_duckdb_version(),
+            "config_hash": config_hash(),
+            "mechanism_config": copy.deepcopy(mechanism_config()),
             "timestamp_ns": time.time_ns(),
             "blue_uids": [b.uid for b in blues],
             "red_uids": [r.uid for r in reds],
+            "original_sql": original_sql,
+            "ddl": list(ddl),
+            "allowed_tables": sorted(allowed_tables),
+            "blue_submissions": [
+                {"uid": b.uid, "sql": b.sql,
+                 "commit_order": b.commit_order, "coldkey": b.coldkey,
+                 "age_epochs": b.age_epochs,
+                 "clean_rounds": b.clean_rounds} for b in blues],
+            "red_submissions": [
+                {"uid": r.uid,
+                 "target_canonical_hash": r.target_canonical_hash,
+                 "rows_by_table": copy.deepcopy(r.rows_by_table),
+                 "commit_order": r.commit_order,
+                 "coldkey": r.coldkey} for r in reds],
+            "ledger_before": ledger_before,
+            "standing_best_before": standing_best_before,
+            "non_reveal_penalties_input": {
+                str(k): v for k, v in penalties.items()},
+            "non_reveal_penalty_coldkeys": {
+                str(k): v for k, v in penalty_coldkeys.items()},
             "receipts": result.receipts,
             "blue_scores": {str(k): v for k, v in result.blue_scores.items()},
             "red_scores": {str(k): v for k, v in result.red_scores.items()},
@@ -328,7 +446,21 @@ class ValidatorLoop:
             "non_reveal_penalties": {str(k): v
                                      for k, v in penalties.items()},
             "debt": self.ledger.to_dict(),
+            # Deep copies: receipt must not mutate when later rounds
+            # update loop state, or its hash stops recomputing.
+            "holdback": copy.deepcopy(result.holdback),
+            "pending_bounties": copy.deepcopy(result.pending_bounties),
+            "bounty_payable": {str(k): v
+                               for k, v in result.bounty_payable.items()},
+            "bounty_escrowed": {str(k): v
+                                for k, v in result.bounty_escrowed.items()},
+            "slash_collected": {str(k): v
+                                for k, v in result.slash_collected.items()},
             "standing_best_work": self.standing_best_work,
+            "standing_best_by_task": copy.deepcopy(
+                self.standing_best_by_task),
+            "clean_rounds_by_coldkey": dict(
+                self.clean_rounds_by_coldkey),
             "errors": errors,
             "prev_receipt_hash": self._prev_receipt_hash,
         }
@@ -358,7 +490,8 @@ class ValidatorLoop:
         if self.state_path:
             Path(self.state_path).parent.mkdir(parents=True, exist_ok=True)
             Path(self.state_path).write_text(json.dumps({
-                "standing_best_work": self.standing_best_work,
+                "standing_best_by_task": self.standing_best_by_task,
+                "clean_rounds_by_coldkey": self.clean_rounds_by_coldkey,
                 "prev_receipt_hash": self._prev_receipt_hash,
             }, indent=2, sort_keys=True))
 

@@ -16,7 +16,12 @@ x-samerows-timestamp-ns, x-samerows-nonce, x-samerows-signature (hex).
 
 Verification checks the timestamp inside a replay window, the nonce
 has not been seen for that hotkey inside the window, and the sr25519
-signature against the claimed hotkey. The verifier is injectable so
+signature against the claimed hotkey. A valid signature alone is not
+authorization: miner endpoints additionally require the hotkey to be
+a validator (permit allowlist / checker), because any random keypair
+could otherwise call /reveal, steal a Blue answer before reveal and
+delete the stored commit. Reveal is also bound to the hotkey that
+requested the commit. The verifier is injectable so
 tests run without chain packages; production verification uses
 substrate-interface (bundled with bittensor, requirements-chain.txt)
 Keypair(ss58_address=hotkey).verify(...). Signing likewise wraps a
@@ -26,6 +31,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import os
 import secrets
 import time
 from collections.abc import Callable, Mapping
@@ -183,12 +189,19 @@ def verify_headers(headers: Mapping[str, str], method: str, path: str,
 
 
 def add_auth_middleware(app, verifier, exempt_paths=("/health",),
-                        window_ns: int = DEFAULT_WINDOW_NS) -> ReplayCache:
+                        window_ns: int = DEFAULT_WINDOW_NS,
+                        authorized_hotkeys=None,
+                        permit_checker=None) -> ReplayCache:
     """Attach btauth/1 verification to a FastAPI/Starlette app.
 
     Every non-exempt request must carry valid signed headers; the
-    authenticated hotkey lands on request.state.hotkey. Returns the
-    replay cache so operators/tests can inspect it.
+    authenticated hotkey lands on request.state.hotkey. When
+    authorized_hotkeys (set of validator-permit hotkeys) or
+    permit_checker (callable hotkey -> bool, from metagraph state)
+    is supplied, a validly signed request from any other hotkey is
+    rejected 403: signature proves identity, permit proves the
+    caller may drive commits/reveals. Returns the replay cache so
+    operators/tests can inspect it.
     """
     from starlette.middleware.base import BaseHTTPMiddleware
     from starlette.responses import JSONResponse
@@ -207,8 +220,30 @@ def add_auth_middleware(app, verifier, exempt_paths=("/health",),
         except AuthError as exc:
             return JSONResponse(status_code=401,
                                 content={"error": f"auth_failed: {exc}"})
+        if authorized_hotkeys is not None \
+                and hotkey not in authorized_hotkeys:
+            return JSONResponse(
+                status_code=403,
+                content={"error": "auth_failed: validator_permit_required"})
+        if permit_checker is not None and not permit_checker(hotkey):
+            return JSONResponse(
+                status_code=403,
+                content={"error": "auth_failed: validator_permit_required"})
         request.state.hotkey = hotkey
         return await call_next(request)
 
     app.add_middleware(BaseHTTPMiddleware, dispatch=dispatch)
     return replay_cache
+
+
+def authorized_hotkeys_from_env(env_var: str = "SAMEROWS_VALIDATOR_HOTKEYS"):
+    """Validator hotkey allowlist from env, or None when unset.
+
+    Comma/whitespace separated ss58 hotkeys with validator permit on
+    the subnet. Operators set this from metagraph state; miners must
+    never accept a self-reported permit claim.
+    """
+    raw = os.environ.get(env_var, "").strip()
+    if not raw:
+        return None
+    return {h.strip() for h in raw.replace(",", " ").split() if h.strip()}

@@ -16,7 +16,13 @@
   can differ: demo original query is 33001 under 1.4.1 vs 26735
   under 2.0.1, good rewrite 16000 under both (19 Dec 2026).
   Validators must pin one DuckDB version per round; mixing
-  versions in one round would break score agreement.
+  versions in one round would break score agreement. Enforced:
+  scoring refuses to run when installed DuckDB != pinned
+  (default 2.0.1; operator PC sets
+  SAMEROWS_PINNED_DUCKDB_VERSION=1.4.1), and every receipt carries
+  duckdb_version, duckdb_pinned and a mechanism config hash that
+  includes both. Benchmark numbers must be regenerated under the
+  pin actually used; 2.0.1 numbers do not describe a 1.4.1 round.
 - The rule-based reference miner covers eight narrow transform
   families with self-verifying search; an optional env-gated LLM
   proposer (default off) feeds candidates through the same sandbox
@@ -31,10 +37,35 @@
   no warehouse correlation is claimed. Escrow compiled solc 0.8.24
   clean but undeployed, precompile ABIs to confirm. Static proof
   explorer in site/ shows captured numbers, not live chain reads.
-  Live006 Red-break round and 80/20 split remain operator steps;
-  mechid 1 has only burned in live rounds so far.
+  Live006 Red-break round (staged status-predicate bug, labelled
+  staged; Blue bond must be funded first or bounty escrows) and
+  80/20 split remain operator steps; mechid 1 has only burned in
+  live rounds so far. No live Red break has earned yet.
 - Red bounties need challenge windows long enough for Reds to search.
   Window length is a governed parameter, tuned on testnet.
+- Bounty funding (two-coldkey self-farming fix): bounty payable is
+  capped at 0.8 x slash actually collected from the target Blue
+  coldkey's holdback bond (half of adjusted Blue earnings withheld,
+  cap 0.5); the remainder is escrowed and released only as the
+  target repays slash debt. Tradeoff, stated plainly: breaking a
+  fresh Blue with no bond pays Red nothing now, and if that coldkey
+  is abandoned the escrowed bounty is never released. That is the
+  cost of making self-farming through a second coldkey collect
+  zero; established Blues fund real bounties from their bond.
+- Miner auth: with SAMEROWS_REQUIRE_AUTH=true, only hotkeys in
+  SAMEROWS_VALIDATOR_HOTKEYS (validator permit, from metagraph
+  state) may call commit/reveal; unset allowlist authorizes nobody.
+  Reveal is bound to the committing hotkey and a mismatch does not
+  delete the commit. Operators must set the allowlist before live
+  rounds or miner calls fail closed with 403.
+- Seed: live rounds refuse placeholder/predictable seeds; the seed
+  derives from a real finalized block hash (agreed block number via
+  --block-number with --discover). There is no block:<n> fallback.
+- Standing best is per task and rerun on each round's databases;
+  work numbers are never compared across databases or tasks.
+- A candidate wall-clock timeout is not a Red break (slow machine
+  must not slash an honest Blue); TABLESAMPLE/USING SAMPLE is
+  rejected in validation.
 - NetUID 746 registered 19 Dec 2026, block 8696671, tx 8696671-0006,
   activated extrinsic 8696937-0006. Dual mechanisms live (mechid 0 Blue,
   mechid 1 Red, extrinsic 8697044-0006), commit-reveal weights on,

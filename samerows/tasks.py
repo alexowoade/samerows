@@ -61,3 +61,15 @@ JOIN (
 
 # Red counterexample rows: one customer, no orders.
 COUNTEREXAMPLE_ROWS = {"customers": [[1, "region_x"]], "orders": []}
+
+
+# Staged live006 buggy rewrite: LEFT JOIN shape is correct, but the
+# status predicate counts every status except open/void as paid.
+# Hidden generated databases only contain paid/open/void, so it
+# passes Blue validation there (the inner-join BUGGY_REWRITE does
+# not: generated edge databases contain a customer with no orders,
+# so the validator rejects it before Red can target it). Red breaks
+# this one with any other status (e.g. 'pending' / 'x'). Label any
+# round using it as staged; it is a deliberately planted bug.
+BUGGY_STATUS_REWRITE = GOOD_REWRITE.replace(
+    "status = 'paid'", "status NOT IN ('open', 'void')")

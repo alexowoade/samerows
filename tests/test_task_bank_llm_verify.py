@@ -423,12 +423,16 @@ def test_two_validator_consensus_identical_weights_and_scores(tmp_path):
             block_hash="0x" + "ef" * 32,
             hidden_databases=HIDDEN_DATABASES))
     a, b = receipts
-    # Buggy Blue slashed, Red paid: both mechanisms exercised.
+    # Buggy Blue slashed, nominal Red bounty earned; fresh coldkey
+    # has no bond, so bounty escrows and mechid 1 burns. Both
+    # validators still agree exactly.
     assert a["blue_scores"]["1"] < 0 and a["red_scores"]["2"] > 0
+    assert a["bounty_payable"]["2"] == 0.0
+    assert a["bounty_escrowed"]["2"] > 0
     for field_name in ("seed", "blue_scores", "red_scores",
                        "adjusted_blue", "adjusted_red",
                        "blue_weights_mechid_0", "red_weights_mechid_1",
                        "standing_best_work"):
         assert a[field_name] == b[field_name], field_name
     assert a["blue_weights_mechid_0"] == {"0": 1.0}
-    assert float(a["red_weights_mechid_1"]["2"]) > 0
+    assert a["red_weights_mechid_1"] == {"0": 1.0}

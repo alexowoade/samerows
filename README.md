@@ -9,10 +9,22 @@ SameRows is a Bittensor Track 1 subnet (Finney testnet NetUID 746) where two min
 - **Red Falsifiers** earn bounties by submitting tiny counterexample row
   sets that break a Blue rewrite.
 
-Only rewrites nobody can break earn. A broken Blue loses more than the Red
-who broke it earns, so attacking your own rewrite loses money.
+Only rewrites nobody can break earn. A broken Blue is slashed 0.5R and
+the Red bounty is 0.4R, payable only from slash actually collected:
+Blue earnings fund a per-coldkey holdback bond, the slash seizes that
+bond first, bounty payable is capped at 0.8 x slash collected, and any
+remainder is escrowed until the target coldkey repays slash debt from
+later earnings. Attacking your own rewrite through a second coldkey
+therefore collects nothing from a fresh Blue.
 
-## What is proven
+## Why this is not PlanRace
+
+PlanRace, another entry in this hackathon, competes on structured index
+plans for validator-owned SQL. SameRows competes on the query text itself
+and adds an adversarial Red market whose job is to falsify rewrites. No
+index suggestions, no DDL from miners, ever.
+
+## What is proven locally today (19 Dec 2026)
 
 - Allowlist SQL validation: only validator-owned tables and approved
   deterministic functions. `random()`, file reads, DDL/DML and unknown
@@ -111,7 +123,7 @@ mechid 0 `{0: {1: 1.0}}`, mechid 1 `{0: {2: 1.0}}`
 Red-defended, not a formal proof. See `docs/LIMITATIONS.md` and
 `docs/INCENTIVE_DESIGN.md`.
 
-## Property tests and simulation
+## Layers 6 and 7 (19 Dec 2026)
 
 - Property tests (`tests/test_properties.py`, Hypothesis): validator
   safety, canonical-hash invariance, ledger/weight invariants,
@@ -129,7 +141,15 @@ Red-defended, not a formal proof. See `docs/LIMITATIONS.md` and
   addresses/ABIs must be confirmed via `btcli evm abi` first.
   GTM and mainnet economics: docs/GTM_AND_MAINNET.md.
 
-## Structural upgrades
+## Disclosure
+
+Built during the 2026 Bittensor Global Hackathon with AI assistance.
+Mechanism design, code and tests in this repository are new work for this
+hackathon. Assay (`assay-bittensor`) is a third-party testing tool used
+as a CI gate, not part of the subnet.
+
+
+## Structural upgrades (20 Dec 2026, before Checkpoint 2 video)
 
 - Schema-agnostic histogram-weighted hidden databases
   (`samerows/generator.py`): any validator DDL, seeded empty/edge/
@@ -159,7 +179,7 @@ Red-defended, not a formal proof. See `docs/LIMITATIONS.md` and
   honest not-yet-measured until run against a real database:
   docs/WAREHOUSE_PARITY.md. Static proof explorer in `site/`
   (captured numbers labelled, in-browser receipt-hash verify,
-  1-row Red break stepper), deploy-ready, live at https://samerows.pages.dev.
+  1-row Red break stepper), deploy-ready, not yet deployed.
 - Live005 (20 Dec): signed receipt 56874540, real block hash,
   Blue 0.550943, mechid 0 extrinsic 8700112-0006, mechid 1
   burn-only 8700115-0006. Live006 Red-break round, 80/20 split

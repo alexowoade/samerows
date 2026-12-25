@@ -1,4 +1,5 @@
 import sys, types
+import pytest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from neurons.chain import read_block_hash, read_current_block, read_metagraph, read_optional
@@ -25,7 +26,9 @@ class SubV11:
 def test_v11_helpers():
     sub=SubV11()
     assert read_current_block(sub)==8697200
-    assert read_block_hash(sub,8697200)=="block:8697200"
+    # No predictable block:<n> seed fallback: unreadable hash raises.
+    with pytest.raises(RuntimeError):
+        read_block_hash(sub,8697200)
     assert read_metagraph(sub,746).hotkeys[1]=="hk1"
     assert read_optional(sub,"mechanism_count",746)==2
     assert read_optional(sub,"weights_mechid_1",746)=={2:1.0}
@@ -33,8 +36,12 @@ def test_v11_helpers():
 def test_live_reader_and_smoke_v11(monkeypatch):
     fake=types.ModuleType("bittensor"); fake.Subtensor=SubV11
     monkeypatch.setitem(sys.modules,"bittensor",fake)
-    r=LiveChainReader(); assert r.current_block()==(8697200,"block:8697200")
+    r=LiveChainReader()
+    with pytest.raises(RuntimeError):
+        r.current_block()  # finalized block, but no real hash surface
     miners=r.miners(); assert miners[1].hotkey=="hk1" and miners[0].endpoint=="http://1.2.3.4:8091"
+    assert miners[0].validator_permit is True
+    assert miners[1].validator_permit is False
     import importlib.util
     spec=importlib.util.spec_from_file_location("smoke",Path(__file__).parents[1]/"scripts/smoke_test.py")
     mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from pydantic import BaseModel
 
 from neurons.chain import env_config
@@ -29,8 +29,15 @@ from samerows.transforms import candidates, rewrite
 app = FastAPI(title="SameRows miner", version="0.4.0")
 _cfg = env_config()
 if os.environ.get("SAMEROWS_REQUIRE_AUTH", "").lower() in ("1", "true"):
-    from neurons.auth import add_auth_middleware, sr25519_verifier
-    add_auth_middleware(app, sr25519_verifier)
+    from neurons.auth import (add_auth_middleware,
+                              authorized_hotkeys_from_env,
+                              sr25519_verifier)
+    # Fail closed: with auth required, only validator-permit hotkeys
+    # in SAMEROWS_VALIDATOR_HOTKEYS may drive commits/reveals. An
+    # unset allowlist authorizes nobody (empty set), never everybody.
+    add_auth_middleware(
+        app, sr25519_verifier,
+        authorized_hotkeys=authorized_hotkeys_from_env() or set())
 
 
 class BlueTask(BaseModel):
@@ -344,38 +351,53 @@ class RevealTask(BaseModel):
     role: str
 
 
-def _store_commit(role: str, uid: int, round_id: str, payload_obj) -> dict:
+def _requester_hotkey(request) -> str | None:
+    return getattr(getattr(request, "state", None), "hotkey", None)
+
+
+def _store_commit(role: str, uid: int, round_id: str, payload_obj,
+                  requester_hotkey: str | None = None) -> dict:
     payload = _json.dumps(payload_obj, sort_keys=True)
     salt = _secrets.token_hex(16)
     digest = _commit_hash(uid, salt, payload)
     _commits[f"{role}:{round_id}:{uid}"] = {
-        "salt": salt, "payload": payload, "digest": digest}
+        "salt": salt, "payload": payload, "digest": digest,
+        # Reveal is bound to the hotkey that requested this commit.
+        "requester_hotkey": requester_hotkey}
     return {"commit_hash": digest, "uid": uid, "role": role}
 
 
 @app.post("/blue/commit")
-def blue_commit(task: BlueCommitTask) -> dict:
+def blue_commit(task: BlueCommitTask, request: Request) -> dict:
     result = blue_search(task)
     return _store_commit("blue", task.uid, task.round_id,
-                         {"rewrite_sql": result["rewrite_sql"]})
+                         {"rewrite_sql": result["rewrite_sql"]},
+                         _requester_hotkey(request))
 
 
 @app.post("/red/commit")
-def red_commit(task: RedCommitTask) -> dict:
+def red_commit(task: RedCommitTask, request: Request) -> dict:
     result = find_counterexample(task.original_sql, task.target_sql,
                                  list(task.ddl), task.allowed_tables)
     rows = result["rows_by_table"] if result else {}
     stored = _store_commit("red", task.uid, task.round_id, {
         "target_canonical_hash": task.target_canonical_hash,
-        "rows_by_table": rows})
+        "rows_by_table": rows}, _requester_hotkey(request))
     return {**stored, "found": bool(result),
             "target_canonical_hash": task.target_canonical_hash}
 
 
 @app.post("/reveal")
-def reveal(task: RevealTask) -> dict:
-    entry = _commits.pop(f"{task.role}:{task.round_id}:{task.uid}", None)
+def reveal(task: RevealTask, request: Request) -> dict:
+    key = f"{task.role}:{task.round_id}:{task.uid}"
+    entry = _commits.get(key)
     if entry is None:
         return {"revealed": False, "reason": "no_commit_stored"}
+    bound = entry.get("requester_hotkey")
+    if bound is not None and _requester_hotkey(request) != bound:
+        # Do NOT pop: a steal attempt must not delete the commit or
+        # trigger the real validator's non-reveal penalty.
+        return {"revealed": False, "reason": "reveal_hotkey_mismatch"}
+    _commits.pop(key, None)
     return {"revealed": True, "salt": entry["salt"],
             "payload": entry["payload"]}

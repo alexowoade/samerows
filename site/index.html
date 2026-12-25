@@ -26,7 +26,7 @@
   .cta{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 30px}
   .btn{display:inline-block;padding:11px 18px;border-radius:10px;font-weight:700;
        text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--card)}
-  .btn.primary{background:var(--accent);color:#04241d;border-color:var(--accent)} .btn.red{background:#dc2626;color:#ffffff;border-color:#dc2626}
+  .btn.primary{background:var(--accent);color:#04241d;border-color:var(--accent)}
   .btn:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 14px}
   .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
@@ -91,8 +91,9 @@
   mechanisms: mechid 0 for Blue, mechid 1 for Red, with the unearned
   remainder burned to UID 0 instead of normalized up.</p>
   <div class="cta">
-    <a class="btn primary" href="#verify">Verify a receipt hash yourself</a>
-    <a class="btn red" href="#red-break">See the 1-row Red break</a>
+    <a class="btn primary" href="https://github.com/alexowoade/samerows">GitHub: alexowoade/samerows</a>
+    <a class="btn" href="#verify">Verify a receipt hash yourself</a>
+    <a class="btn" href="#red-break">See the 1-row Red break</a>
   </div>
   <div class="stats">
     <div class="stat"><div class="n">746</div><div class="l">NetUID, Finney testnet, 2 mechanisms</div></div>
@@ -120,8 +121,10 @@
     <div class="card"><div class="tag red">Red · mechid 1</div>
       <h3>Break it with one row</h3>
       <p>Submit a counterexample database where a Blue rewrite returns
-      different rows. Bounty 0.4R, slash 0.5R: attacking your own Blue
-      rewrite loses money, even crowded, even through a fresh coldkey.</p></div>
+      different rows. Bounty 0.4R, slash 0.5R, and the bounty is paid
+      only from slash actually collected from the Blue coldkey's
+      holdback bond: a fresh Blue fed to a second Red coldkey funds
+      no bounty at all.</p></div>
     <div class="card"><div class="tag val">Validator</div>
       <h3>Verify, weight, receipt</h3>
       <p>Hidden databases are seeded from a post-commit block hash.

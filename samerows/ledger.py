@@ -7,6 +7,19 @@ re-registering a hotkey under the same coldkey does not whitewash it;
 callers without chain state fall back to ``uid:<uid>`` keys. The ledger
 persists to a JSON file with an append-only audit log so a validator
 restart does not forgive debt.
+
+Holdback bond + bounty escrow (two-coldkey self-farming fix): a slash
+that is only uncollected debt against an abandonable fresh coldkey
+does not fund a Red bounty. Blue earnings are partly withheld into a
+per-coldkey holdback bond; when a Blue is broken, the slash is first
+collected by seizing that bond, and the Red bounty payable now is
+capped at BOUNTY_PER_COLLECTED_SLASH x slash actually collected. Any
+unfunded bounty remainder stays in pending_bounties escrow and is
+released only as the target coldkey actually repays slash debt from
+later earnings. An attacker feeding a fresh Blue coldkey to a second
+Red coldkey therefore collects nothing: no bond, no repayment, no
+bounty. Honest Red against an established Blue is paid from the
+seized bond, or later from real repayments.
 """
 from __future__ import annotations
 
@@ -23,6 +36,11 @@ class RewardDebtLedger:
     # hashable key the caller used (legacy int UIDs still work).
     debt: dict = field(default_factory=dict)
     audit: list[dict] = field(default_factory=list)
+    # Withheld Blue earnings per key, seizable to collect a slash.
+    holdback: dict = field(default_factory=dict)
+    # Escrowed bounty remainders: {red_key, red_uid, target_key,
+    # amount} released only against actual slash-debt repayment.
+    pending_bounties: list[dict] = field(default_factory=list)
 
     def apply(self, scores: dict) -> dict:
         """Fold one round of scores into the ledger.
@@ -53,6 +71,74 @@ class RewardDebtLedger:
                 "debt_after": self.debt.get(key, 0.0),
             })
         return adjusted
+
+    # -- holdback bond / bounty escrow -------------------------------
+    def withhold(self, key, amount: float) -> float:
+        """Move amount of earnings into the key's holdback bond."""
+        if amount <= 0:
+            return 0.0
+        self.holdback[key] = self.holdback.get(key, 0.0) + amount
+        self.audit.append({"seq": len(self.audit) + 1, "key": str(key),
+                           "score": 0.0, "adjusted": 0.0,
+                           "debt_after": self.debt.get(key, 0.0),
+                           "holdback_after": self.holdback[key],
+                           "event": "withhold", "amount": amount})
+        return amount
+
+    def seize_holdback(self, key, amount: float) -> float:
+        """Collect up to amount of slash from the bond; returns seized."""
+        seized = min(self.holdback.get(key, 0.0), max(0.0, amount))
+        if seized > 0:
+            remaining = self.holdback[key] - seized
+            if remaining > 0:
+                self.holdback[key] = remaining
+            else:
+                self.holdback.pop(key, None)
+            self.audit.append({"seq": len(self.audit) + 1,
+                               "key": str(key), "score": 0.0,
+                               "adjusted": 0.0,
+                               "debt_after": self.debt.get(key, 0.0),
+                               "holdback_after":
+                                   self.holdback.get(key, 0.0),
+                               "event": "seize_holdback",
+                               "amount": seized})
+        return seized
+
+    def holdback_balance(self, key) -> float:
+        return self.holdback.get(key, 0.0)
+
+    def escrow_bounty(self, red_key, red_uid: int, target_key,
+                      amount: float) -> None:
+        if amount > 0:
+            self.pending_bounties.append({
+                "red_key": str(red_key), "red_uid": int(red_uid),
+                "target_key": str(target_key), "amount": float(amount)})
+
+    def release_bounties(self, target_key, slash_repaid: float,
+                         per_collected: float) -> list[dict]:
+        """Release escrowed bounties against actual slash repayment.
+
+        Total released across all pending bounties on this target is
+        capped at per_collected x slash_repaid, oldest first. Returns
+        [{red_key, red_uid, amount}] actually released.
+        """
+        budget = per_collected * max(0.0, slash_repaid)
+        released = []
+        still_pending = []
+        for entry in self.pending_bounties:
+            if str(entry["target_key"]) != str(target_key) or budget <= 0:
+                still_pending.append(entry)
+                continue
+            pay = min(entry["amount"], budget)
+            budget -= pay
+            released.append({"red_key": entry["red_key"],
+                             "red_uid": entry["red_uid"],
+                             "amount": pay})
+            if entry["amount"] - pay > 1e-12:
+                still_pending.append({**entry,
+                                      "amount": entry["amount"] - pay})
+        self.pending_bounties = still_pending
+        return released
 
     @staticmethod
     def capped_weights(adjusted: dict[int, float],
@@ -97,7 +183,10 @@ class RewardDebtLedger:
 
     def save(self, path: str | Path) -> None:
         Path(path).write_text(json.dumps(
-            {"debt": self.to_dict(), "audit": self.audit},
+            {"debt": self.to_dict(), "audit": self.audit,
+             "holdback": {str(k): v for k, v in sorted(
+                 self.holdback.items(), key=lambda kv: str(kv[0]))},
+             "pending_bounties": self.pending_bounties},
             indent=2, sort_keys=True))
 
     @classmethod
@@ -108,4 +197,9 @@ class RewardDebtLedger:
         data = json.loads(p.read_text())
         ledger = cls.from_dict(data.get("debt"))
         ledger.audit = list(data.get("audit", []))
+        ledger.holdback = {
+            (int(k) if str(k).isdigit() else k): float(v)
+            for k, v in (data.get("holdback") or {}).items()}
+        ledger.pending_bounties = list(
+            data.get("pending_bounties") or [])
         return ledger

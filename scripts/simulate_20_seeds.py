@@ -47,9 +47,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from samerows.ledger import RewardDebtLedger
 from samerows.mechanism import (
     BOUNTY_FACTOR, BURN_IN_CLEAN_ROUNDS, BURN_IN_EPOCHS, BURN_IN_FLOOR,
-    MIN_SAVING_FLOOR, SLASH_FACTOR, BlueSubmission, RedSubmission,
-    score_round,
+    HOLDBACK_CAP, HOLDBACK_FRACTION, MIN_SAVING_FLOOR, SLASH_FACTOR,
+    BlueSubmission, RedSubmission, mechanism_config, score_round,
 )
+from samerows.sandbox import duckdb_version, pinned_duckdb_version
 from samerows.sandbox import canonical_hash
 from samerows.tasks import (
     ALLOWED_TABLES, BUGGY_REWRITE, COUNTEREXAMPLE_ROWS, DDL,
@@ -86,6 +87,14 @@ CONFIG = {
     "burn_in_epochs": BURN_IN_EPOCHS,
     "burn_in_clean_rounds": BURN_IN_CLEAN_ROUNDS,
     "mechanism_split": [0.5, 0.5],
+    "holdback_fraction": HOLDBACK_FRACTION,
+    "holdback_cap": HOLDBACK_CAP,
+    "bounty_funding": "0.8 x slash actually collected; remainder escrowed",
+    # Engine identity is part of the locked config: the same hash
+    # under a different DuckDB version is a different setup.
+    "duckdb_pinned": pinned_duckdb_version(),
+    "duckdb_installed": duckdb_version(),
+    "mechanism_config": mechanism_config(),
     "rounds": [
         "round1_base_full_coverage_3db",
         "round2_debt_clone_dummy_compact_1db",
@@ -199,6 +208,9 @@ def run_seed(seed: int) -> dict:
         "echo_zero": r1.scores.get(3, 0) == 0,
         "random_rejected": r1.scores.get(4, 0) == 0,
         "buggy_slashed": r1.scores.get(2, 0) < 0,
+        # Nominal bounty earned; payable now is funded only by
+        # collected slash, so a fresh target escrows it (see
+        # two-coldkey test). red_paid checks the nominal earning.
         "red_paid": r1.scores.get(9, 0) > 0,
         "self_attack_negative": r1.scores.get(2, 0) + r1.scores.get(9, 0) < 0,
     }
@@ -226,11 +238,14 @@ def run_seed(seed: int) -> dict:
                            coldkey="ck_fresh")]
     r2 = score_round(ORIGINAL_SQL, DDL, compact, blues2, reds2,
                      ALLOWED_TABLES, ledger=ledger)
+    # Adjusted Blue is after debt repayment AND holdback withholding
+    # (half the remainder, under the cap, funds the bond).
+    remainder22 = max(0.0, r2.blue_scores.get(22, 0.0) - debt_before)
     checks["debt_rotation_carryover"] = (
         debt_before > 0
         and r2.blue_scores.get(22, 0) > 0
         and _close(r2.adjusted_blue.get(22, -1),
-                   max(0.0, r2.blue_scores[22] - debt_before))
+                   remainder22 * (1.0 - HOLDBACK_FRACTION))
         and r2.adjusted_blue[22] < r2.blue_scores[22]
         and _close(ledger.debt.get("ck:ck_attacker", 0.0),
                    max(0.0, debt_before - r2.blue_scores[22])))
@@ -242,10 +257,13 @@ def run_seed(seed: int) -> dict:
         r2.blue_scores.get(26) == 0.0
         and _receipt(r2, 26).get("reason")
         == "coldkey_cap_one_earning_hotkey")
+    # Dummy Red (UID 27) leaks nothing; mechid 1 may pay UID 9 the
+    # round-1 escrowed bounty released by ck_attacker's repayment.
     checks["dummy_red_isolation"] = (
         r2.adjusted_blue.get(27, 0) > 0
         and r2.adjusted_red.get(27) == 0.0
-        and r2.red_weights == {0: 1.0}
+        and 27 not in r2.red_weights
+        and set(r2.red_weights) <= {0, 9}
         and r2.blue_weights.get(27, 0) > 0)
 
     # --- Round 3: crowded Blue self-attack + disposable burn-in ------

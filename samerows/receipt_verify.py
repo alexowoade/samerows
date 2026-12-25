@@ -192,7 +192,20 @@ def _reexecute(receipt: dict, *, task_name=None, task_seed=0,
     # Inputs may be embedded in a future/other receipt shape.
     original_sql = original_sql or receipt.get("original_sql")
     ddl = ddl or receipt.get("ddl")
-    blue_submissions = blue_submissions or receipt.get("blue_submissions")
+    embedded_blues = receipt.get("blue_submissions") or []
+    if blue_submissions and embedded_blues:
+        # Caller-supplied SQL wins; burn-in/identity inputs the caller
+        # omitted come from the receipt's embedded submissions.
+        by_uid = {int(b["uid"]): b for b in embedded_blues}
+        merged = []
+        for sub in blue_submissions:
+            base = dict(by_uid.get(int(sub["uid"]), {}))
+            base.update({k: v for k, v in sub.items()
+                         if v is not None})
+            merged.append(base)
+        blue_submissions = merged
+    else:
+        blue_submissions = blue_submissions or embedded_blues
     red_submissions = red_submissions or receipt.get("red_submissions") \
         or []
     task = None
@@ -259,9 +272,31 @@ def _reexecute(receipt: dict, *, task_name=None, task_seed=0,
         commit_order=int(r.get("commit_order", i + 1)),
         coldkey=r.get("coldkey", ""))
         for i, r in enumerate(red_submissions)]
+    # Exact replay when the receipt embeds its inputs: ledger state
+    # before (debt/holdback/escrow), standing best before, penalties.
+    from samerows.ledger import RewardDebtLedger
+    ledger = None
+    if isinstance(receipt.get("ledger_before"), dict):
+        before = receipt["ledger_before"]
+        ledger = RewardDebtLedger.from_dict(before.get("debt"))
+        ledger.holdback = dict(before.get("holdback") or {})
+        ledger.pending_bounties = list(
+            before.get("pending_bounties") or [])
+    penalties = {int(k): float(v) for k, v in
+                 (receipt.get("non_reveal_penalties_input")
+                  or {}).items()}
+    penalty_coldkeys = {int(k): v for k, v in
+                        (receipt.get("non_reveal_penalty_coldkeys")
+                         or {}).items()}
     try:
-        result = score_round(original_sql, list(ddl), hidden_databases,
-                             blues, reds, set(allowed_tables))
+        result = score_round(
+            original_sql, list(ddl), hidden_databases,
+            blues, reds, set(allowed_tables),
+            standing_best=receipt.get("standing_best_before"),
+            task_id=receipt.get("task_id") or "",
+            ledger=ledger,
+            non_reveal_penalties=penalties or None,
+            non_reveal_penalty_coldkeys=penalty_coldkeys or None)
     except Exception as exc:
         return _check("reexecution", "fail",
                       f"score_round raised during re-execution: {exc}"
@@ -297,7 +332,9 @@ def _reexecute(receipt: dict, *, task_name=None, task_seed=0,
         f"{_duckdb_version()} - L1 comparison is only valid under "
         "the same DuckDB version and same hidden databases as the "
         "original round (logical work is version-dependent). "
-        "Assumptions: fresh debt ledger, no standing-best ratchet, "
+        "Assumptions: ledger/standing-best as embedded in receipt "
+        "(legacy receipts without them replay fresh, so bounty "
+        "payable may escrow and weights differ), "
         "coldkey/age only as supplied in submissions"
         + ("" if red_submissions else
            "; no Red submissions supplied, so a round where Red "

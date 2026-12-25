@@ -110,12 +110,12 @@ def test_validator_scores_round_and_returns_debt():
     assert body["adjusted_scores"]["2"] == 0.0
     assert float(body["debt"]["uid:2"]) > 0
     # Capped weights: earners keep proportional shares, burn UID takes
-    # the remainder on the combined view and both mechanisms.
-    assert set(body["weights"]) == {"0", "1", "9"}
+    # the remainder. Fresh buggy Blue has no holdback bond, so the
+    # nominal bounty is escrowed, not payable: mechid 1 burns all.
+    assert body["scores"]["9"] > 0
+    assert set(body["weights"]) == {"0", "1"}
     assert set(body["blue_weights_mechid_0"]) == {"0", "1"}
-    assert set(body["red_weights_mechid_1"]) == {"0", "9"}
-    assert body["red_weights_mechid_1"]["9"] < 0.5
-    assert abs(sum(body["red_weights_mechid_1"].values()) - 1.0) < 1e-9
+    assert body["red_weights_mechid_1"] == {"0": 1.0}
 
 
 def test_chain_adapter_guards():

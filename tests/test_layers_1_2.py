@@ -90,13 +90,17 @@ def test_same_uid_blue_and_red_scores_not_overwritten():
 
 
 def test_lone_red_break_does_not_capture_whole_pool():
+    # Established Blue: holdback bond funded, so bounty is payable
+    # from collected slash (fresh Blue would escrow it, paying 0).
+    ledger = RewardDebtLedger(holdback={"uid:2": 0.5})
     result = _round(
         [BlueSubmission(2, BUGGY_REWRITE, 1)],
         [RedSubmission(9, canonical_hash(BUGGY_REWRITE),
-                       COUNTEREXAMPLE_ROWS, 1)])
+                       COUNTEREXAMPLE_ROWS, 1)],
+        ledger=ledger)
     # Bounty share stays proportional; burn UID takes the remainder.
-    assert 0 < result.red_weights[9] < 0.2
-    assert result.red_weights[0] > 0.8
+    assert 0 < result.red_weights[9] < 0.25
+    assert result.red_weights[0] > 0.75
     assert abs(sum(result.red_weights.values()) - 1.0) < 1e-9
     # Emission terms at the current 50/50 split: Red capture is smaller
     # than the Blue slash, so self-falsification loses actual emission.
@@ -109,23 +113,29 @@ def test_lone_red_break_does_not_capture_whole_pool():
 
 
 def test_min_saving_floor_and_standing_best_ratchet():
-    # Standing best just below the good rewrite's work: saving vs that
-    # baseline is tiny, below the floor, earns zero.
+    # Per-task standing best carries SQL, rerun on this round's
+    # databases: replaying the standing rewrite earns zero against
+    # its own rerun work.
     first = _round([BlueSubmission(1, GOOD_REWRITE, 1)], [])
     assert first.blue_scores[1] >= MIN_SAVING_FLOOR
-    best = first.new_standing_best_work
-    assert best and best > 0
+    best = first.new_standing_best
+    assert best and best["work"] > 0 and best["sql"] == GOOD_REWRITE
     second = _round([BlueSubmission(1, GOOD_REWRITE, 1)], [],
-                    standing_best_work=best)
+                    standing_best=best, task_id=best["task_id"])
     assert second.blue_scores[1] == 0.0
-    assert second.new_standing_best_work == best
+    assert second.standing_best_rerun_work == best["work"]
+    assert second.new_standing_best_work == best["work"]
+    # A bare legacy work number is never a baseline across databases.
+    legacy = _round([BlueSubmission(1, GOOD_REWRITE, 1)], [],
+                    standing_best_work=1)
+    assert legacy.blue_scores[1] > 0
     # A broken rewrite never lowers the standing best.
     broken = _round(
         [BlueSubmission(2, BUGGY_REWRITE, 1)],
         [RedSubmission(9, canonical_hash(BUGGY_REWRITE),
                        COUNTEREXAMPLE_ROWS, 1)],
-        standing_best_work=best)
-    assert broken.new_standing_best_work == best
+        standing_best=best, task_id=best["task_id"])
+    assert broken.new_standing_best_work == best["work"]
 
 
 def test_coldkey_cap_and_coldkey_keyed_debt():

@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import sys
+import pytest
 import types
 from pathlib import Path
 
@@ -123,14 +124,17 @@ def test_read_block_hash_erroring_surface_falls_through():
     assert read_block_hash(sub, 7) == HASH
 
 
-def test_read_block_hash_fallback_tag_only_last():
-    assert read_block_hash(types.SimpleNamespace(), 8697988) == \
-        "block:8697988"
+def test_read_block_hash_no_predictable_fallback():
+    # A predictable block:<n> seed defeats commit-reveal: raise instead.
+    with pytest.raises(RuntimeError):
+        read_block_hash(types.SimpleNamespace(), 8697988)
     # A block number / empty reply is never dressed up as a hash.
     sub = types.SimpleNamespace(get_block_hash=lambda block: block)
-    assert read_block_hash(sub, 8697988) == "block:8697988"
+    with pytest.raises(RuntimeError):
+        read_block_hash(sub, 8697988)
     sub = types.SimpleNamespace(get_block_hash=lambda block: "")
-    assert read_block_hash(sub, 8697988) == "block:8697988"
+    with pytest.raises(RuntimeError):
+        read_block_hash(sub, 8697988)
 
 
 # --- 3. discover identity merge --------------------------------------
@@ -161,10 +165,11 @@ def test_read_block_hash_is_66_char_0x_when_substrate_available():
     got = read_block_hash(sub, 8697988)
     assert got == HASH and len(got) == 66 and got.startswith("0x")
     int(got[2:], 16)  # parses as hex
-    # Short / non-32-byte hex is not a block hash: fallback tag instead.
+    # Short / non-32-byte hex is not a block hash: raise, no fallback.
     sub = types.SimpleNamespace(substrate=types.SimpleNamespace(
         get_block_hash=lambda block: "0xabc123"))
-    assert read_block_hash(sub, 8697988) == "block:8697988"
+    with pytest.raises(RuntimeError):
+        read_block_hash(sub, 8697988)
 
 
 def test_miner_require_auth_env_path(monkeypatch):

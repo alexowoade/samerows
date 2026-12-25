@@ -12,13 +12,22 @@ executemany under the declared DDL, so constraint violations fail to build
 and earn zero. No SQL text is ever built from Red input.
 
 Self-falsification must lose money in actual emission terms, not just raw
-scores: a broken Blue scores -SLASH_FACTOR x provisional as coldkey-keyed
-reward debt, the first valid Red earns BOUNTY_FACTOR x provisional, and
-weights are capped proportional to score with the remainder routed to the
-burn UID. A lone Red break therefore keeps only its small bounty share of
-mechid 1 instead of normalizing to the whole Red pool. One earning hotkey
-per coldkey is enforced here, with coldkeys supplied from metagraph state,
-never self-reported.
+scores: a broken Blue scores -SLASH_FACTOR x provisional, the first valid
+Red earns a nominal BOUNTY_FACTOR x provisional bounty, and weights are
+capped proportional to score with the remainder routed to the burn UID.
+
+Two-coldkey self-farming fix: slash debt against an abandonable fresh
+Blue coldkey is NOT collected money, so it does not fund a bounty.
+Blue earnings are partly withheld into a per-coldkey holdback bond
+(HOLDBACK_FRACTION of each adjusted earning, up to HOLDBACK_CAP).
+When a Blue is broken the slash is collected first by seizing that
+bond; bounty payable now is capped at BOUNTY_PER_COLLECTED_SLASH
+(0.8 = 0.4/0.5) x slash actually collected, and any remainder is
+escrowed in the ledger, released only as the target coldkey repays
+slash debt from later earnings. A fresh Blue fed to a second Red
+coldkey pays the attacker exactly zero. One earning hotkey per
+coldkey is enforced here, with coldkeys supplied from metagraph
+state, never self-reported.
 """
 from __future__ import annotations
 
@@ -28,7 +37,9 @@ import math
 from dataclasses import dataclass, field
 
 from .ledger import BURN_UID, RewardDebtLedger
-from .sandbox import check_counterexample, evaluate_rewrite, original_work
+from .sandbox import (check_counterexample, duckdb_version,
+                      evaluate_rewrite, original_work,
+                      pinned_duckdb_version)
 
 BOUNTY_FACTOR = 0.4
 SLASH_FACTOR = 0.5
@@ -45,6 +56,45 @@ MAX_COUNTEREXAMPLE_ROWS = 50
 BURN_IN_FLOOR = 0.1
 BURN_IN_EPOCHS = 10
 BURN_IN_CLEAN_ROUNDS = 5
+# Holdback bond: fraction of each adjusted Blue earning withheld,
+# capped per coldkey at the largest possible slash (0.5 x R, R<=1).
+HOLDBACK_FRACTION = 0.5
+HOLDBACK_CAP = 0.5
+# Bounty payable per unit of slash actually collected (0.4R / 0.5R).
+BOUNTY_PER_COLLECTED_SLASH = BOUNTY_FACTOR / SLASH_FACTOR
+
+
+def mechanism_config() -> dict:
+    """Every parameter that changes scoring, for receipt config hash.
+
+    Includes the pinned AND installed DuckDB versions: logical work
+    differs across DuckDB versions, so a config hash that omitted the
+    engine could not distinguish two different scoring setups.
+    """
+    try:
+        from importlib import metadata
+        sqlglot_version = metadata.version("sqlglot")
+    except Exception:
+        sqlglot_version = None
+    return {
+        "bounty_factor": BOUNTY_FACTOR,
+        "slash_factor": SLASH_FACTOR,
+        "min_saving_floor": MIN_SAVING_FLOOR,
+        "burn_in_floor": BURN_IN_FLOOR,
+        "burn_in_epochs": BURN_IN_EPOCHS,
+        "burn_in_clean_rounds": BURN_IN_CLEAN_ROUNDS,
+        "holdback_fraction": HOLDBACK_FRACTION,
+        "holdback_cap": HOLDBACK_CAP,
+        "bounty_per_collected_slash": BOUNTY_PER_COLLECTED_SLASH,
+        "duckdb_pinned": pinned_duckdb_version(),
+        "duckdb_installed": duckdb_version(),
+        "sqlglot_version": sqlglot_version,
+    }
+
+
+def config_hash() -> str:
+    payload = json.dumps(mechanism_config(), sort_keys=True).encode()
+    return hashlib.sha256(payload).hexdigest()
 
 
 def burn_in_multiplier(age_epochs: int | None,
@@ -161,6 +211,21 @@ class RoundResult:
     blue_weights: dict[int, float] = field(default_factory=dict)
     red_weights: dict[int, float] = field(default_factory=dict)
     new_standing_best_work: int | None = None
+    # Per-task standing best: {task_id, sql, work} where work was
+    # measured on THIS round's databases (rerun), never carried
+    # across different databases/tasks as a bare number.
+    new_standing_best: dict | None = None
+    standing_best_rerun_work: int | None = None
+    task_id: str = ""
+    # Bounty actually payable now (funded by collected slash) vs
+    # nominal red_scores; remainder sits in ledger escrow.
+    bounty_payable: dict[int, float] = field(default_factory=dict)
+    bounty_escrowed: dict[int, float] = field(default_factory=dict)
+    slash_collected: dict[int, float] = field(default_factory=dict)
+    holdback: dict[str, float] = field(default_factory=dict)
+    pending_bounties: list[dict] = field(default_factory=list)
+    duckdb_version: str | None = None
+    config_hash: str = ""
 
 
 def _counterexample_hash(red: RedSubmission) -> str:
@@ -210,11 +275,38 @@ def score_round(
     ledger: RewardDebtLedger | None = None,
     non_reveal_penalties: dict[int, float] | None = None,
     non_reveal_penalty_coldkeys: dict[int, str] | None = None,
+    task_id: str = "",
+    standing_best: dict | None = None,
 ) -> RoundResult:
+    """Score one round.
+
+    standing_best is per-task: {"task_id", "sql", "work"} from a
+    previous round of the SAME task. Its SQL is rerun on this round's
+    hidden databases and only that rerun work can lower the baseline;
+    work numbers are never compared across different databases.
+    standing_best_work (bare number, legacy) is accepted for API
+    compatibility but deliberately NOT used as a baseline: without
+    the SQL there is nothing honest to rerun.
+    """
+    if not task_id:
+        task_id = hashlib.sha256(
+            (original_sql + "\n" + "\n".join(ddl)).encode()
+        ).hexdigest()[:16]
     baseline = original_work(original_sql, hidden_databases)
-    if standing_best_work is not None:
-        baseline = min(baseline, standing_best_work)
-    result = RoundResult()
+    result = RoundResult(task_id=task_id,
+                         duckdb_version=duckdb_version(),
+                         config_hash=config_hash())
+    standing_sql = None
+    if standing_best and standing_best.get("sql"):
+        if standing_best.get("task_id") in (None, "", task_id):
+            standing_sql = standing_best["sql"]
+    if standing_sql:
+        ev_best = evaluate_rewrite(original_sql, standing_sql,
+                                   hidden_databases, allowed_tables)
+        if ev_best.valid:
+            result.standing_best_rerun_work = ev_best.logical_work
+            baseline = min(baseline, ev_best.logical_work)
+    _ = standing_best_work  # legacy bare number: never a baseline
     seen_hashes: dict[str, int] = {}
     provisional: dict[int, float] = {}
     blue_work: dict[int, int] = {}
@@ -256,6 +348,7 @@ def score_round(
         result.receipts.append(receipt)
 
     broken: set[int] = set()
+    bounty_events: list[dict] = []  # {red_uid, target_uid, nominal, receipt}
     seen_counterexamples: set[str] = set()
     for red in sorted(reds, key=lambda r: r.commit_order):
         receipt = {"role": "red", "uid": red.uid, "target": red.target_canonical_hash}
@@ -295,6 +388,11 @@ def score_round(
                 earning_coldkeys[red.coldkey] = red.uid
             result.red_scores[red.uid] = result.red_scores.get(red.uid, 0.0) + bounty
             receipt["bounty"] = bounty
+            receipt["target_uid"] = target.uid
+            bounty_events.append({"red_uid": red.uid,
+                                  "target_uid": target.uid,
+                                  "nominal": bounty,
+                                  "receipt": receipt})
         result.receipts.append(receipt)
 
     for uid, reward in provisional.items():
@@ -309,11 +407,20 @@ def score_round(
                               + result.red_scores.get(uid, 0.0)
                               + penalties.get(uid, 0.0))
 
-    # Standing-best ratchet: only unbroken surviving rewrites lower it.
-    candidates = [w for uid, w in blue_work.items() if uid not in broken]
-    if standing_best_work is not None:
-        candidates.append(standing_best_work)
-    result.new_standing_best_work = min(candidates) if candidates else None
+    # Standing-best ratchet, per task: only unbroken surviving
+    # rewrites, plus the previous standing SQL at its rerun work on
+    # THIS round's databases. The stored entry carries the SQL so the
+    # next round can rerun it instead of comparing stale numbers.
+    blue_sql_by_uid = {b.uid: b.sql for b in blues}
+    candidates = [(w, blue_sql_by_uid[uid])
+                  for uid, w in blue_work.items() if uid not in broken]
+    if standing_sql and result.standing_best_rerun_work is not None:
+        candidates.append((result.standing_best_rerun_work, standing_sql))
+    if candidates:
+        best_work, best_sql = min(candidates, key=lambda c: c[0])
+        result.new_standing_best_work = best_work
+        result.new_standing_best = {"task_id": task_id, "sql": best_sql,
+                                    "work": best_work}
 
     # Role-aware debt settlement. Debt is keyed by coldkey when known,
     # so hotkey rotation under the same coldkey cannot whitewash a
@@ -340,35 +447,122 @@ def score_round(
 
     # Pass 1: slashes and non-reveal penalties enter coldkey debt
     # FIRST, so a penalised/slashed coldkey cannot earn on another
-    # hotkey (or another role) later in this same round.
+    # hotkey (or another role) later in this same round. A slash is
+    # collected first by seizing the target coldkey's holdback bond;
+    # only the uncollected remainder becomes debt, and only collected
+    # slash funds a bounty payable now (two-coldkey fix).
     for uid in sorted(result.blue_scores):
         if result.blue_scores[uid] < 0:
-            active_ledger.apply({ledger_key(uid): result.blue_scores[uid]})
+            slash = -result.blue_scores[uid]
+            seized = active_ledger.seize_holdback(ledger_key(uid), slash)
+            result.slash_collected[uid] = seized
+            if slash - seized > 0:
+                active_ledger.apply(
+                    {ledger_key(uid): -(slash - seized)})
     for uid in sorted(penalties):
         if penalties[uid] < 0:
             active_ledger.apply({ledger_key(uid): penalties[uid]})
 
+    # Bounty payable now, capped at 0.8 x slash actually collected
+    # from the target; the unfunded remainder is escrowed and
+    # released only against later real slash-debt repayment.
+    payable_scores: dict[int, float] = {
+        uid: 0.0 for uid in result.red_scores}
+    for event in bounty_events:
+        nominal = event["nominal"]
+        collected = result.slash_collected.get(event["target_uid"], 0.0)
+        payable = min(nominal,
+                      BOUNTY_PER_COLLECTED_SLASH * collected)
+        escrowed = nominal - payable
+        payable_scores[event["red_uid"]] = (
+            payable_scores.get(event["red_uid"], 0.0) + payable)
+        result.bounty_payable[event["red_uid"]] = (
+            result.bounty_payable.get(event["red_uid"], 0.0) + payable)
+        result.bounty_escrowed[event["red_uid"]] = (
+            result.bounty_escrowed.get(event["red_uid"], 0.0) + escrowed)
+        if escrowed > 0:
+            active_ledger.escrow_bounty(
+                ledger_key(event["red_uid"]), event["red_uid"],
+                ledger_key(event["target_uid"]), escrowed)
+        event["receipt"]["slash_collected"] = collected
+        event["receipt"]["bounty_payable_now"] = payable
+        event["receipt"]["bounty_escrowed"] = escrowed
+
+    released_credits: dict[int, float] = {}
+
+    def release_against_repayment(target_key: str, repaid: float):
+        """Escrowed bounties on target_key, funded by real repayment.
+
+        Released amounts settle against the Red coldkey's own debt
+        first; any repayment that causes is itself real collection
+        and can release further escrow (bounded loop, amounts shrink
+        by BOUNTY_PER_COLLECTED_SLASH each hop).
+        """
+        queue = [(target_key, repaid)]
+        for _ in range(16):
+            if not queue:
+                break
+            key, amount = queue.pop(0)
+            if amount <= 0:
+                continue
+            for rel in active_ledger.release_bounties(
+                    key, amount, BOUNTY_PER_COLLECTED_SLASH):
+                red_key = rel["red_key"]
+                debt_before = active_ledger.debt.get(red_key, 0.0)
+                adjusted = active_ledger.apply(
+                    {red_key: rel["amount"]})[red_key]
+                released_credits[rel["red_uid"]] = (
+                    released_credits.get(rel["red_uid"], 0.0) + adjusted)
+                repaid_here = debt_before - active_ledger.debt.get(
+                    red_key, 0.0)
+                if repaid_here > 0:
+                    queue.append((red_key, repaid_here))
+
     def settle_positive(scores: dict[int, float],
-                        subs: list) -> dict[int, float]:
+                        subs: list, withhold: bool = False
+                        ) -> dict[int, float]:
         order = {s.uid: s.commit_order for s in subs}
         adjusted: dict[int, float] = {}
         for uid in sorted(scores, key=lambda u: (order.get(u, 0), u)):
             if scores[uid] > 0:
                 key = ledger_key(uid)
-                adjusted[uid] = active_ledger.apply({key: scores[uid]})[key]
+                debt_before = active_ledger.debt.get(key, 0.0)
+                remainder = active_ledger.apply({key: scores[uid]})[key]
+                repaid = debt_before - active_ledger.debt.get(key, 0.0)
+                if repaid > 0:
+                    release_against_repayment(key, repaid)
+                if withhold and remainder > 0:
+                    # Fund the holdback bond from real earnings; the
+                    # withheld part is not payable weight this round.
+                    room = max(0.0, HOLDBACK_CAP
+                               - active_ledger.holdback_balance(key))
+                    withheld = min(HOLDBACK_FRACTION * remainder, room)
+                    if withheld > 0:
+                        active_ledger.withhold(key, withheld)
+                        remainder -= withheld
+                adjusted[uid] = remainder
             else:
                 adjusted[uid] = 0.0
         return adjusted
 
-    # Pass 2 Blue positives, Pass 3 Red positives, exact earning UID.
-    result.adjusted_blue = settle_positive(result.blue_scores, blues)
-    result.adjusted_red = settle_positive(result.red_scores, reds)
+    # Pass 2 Blue positives (holdback withheld), Pass 3 Red bounty
+    # payable-now positives, exact earning UID. Escrow releases from
+    # debt repayment in either pass credit adjusted_red.
+    result.adjusted_blue = settle_positive(
+        result.blue_scores, blues, withhold=True)
+    result.adjusted_red = settle_positive(payable_scores, reds)
+    for uid, credit in released_credits.items():
+        result.adjusted_red[uid] = (
+            result.adjusted_red.get(uid, 0.0) + credit)
     result.adjusted_scores = {
         uid: result.adjusted_blue.get(uid, 0.0)
         + result.adjusted_red.get(uid, 0.0)
         for uid in set(result.adjusted_blue) | set(result.adjusted_red)
     }
     result.debt = active_ledger.to_dict()
+    result.holdback = {str(k): v for k, v in sorted(
+        active_ledger.holdback.items(), key=lambda kv: str(kv[0]))}
+    result.pending_bounties = list(active_ledger.pending_bounties)
 
     # Capped weights with burn-UID sink on both mechanisms, built
     # strictly from the role-adjusted dicts. Empty rounds return
