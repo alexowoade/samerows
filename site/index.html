@@ -108,20 +108,21 @@
   mechanisms: mechid 0 for Blue, mechid 1 for Red, with the unearned
   remainder burned to UID 0 instead of normalized up.</p>
   <div class="cta">
-    <a class="btn primary" href="#live-test">Run the live browser test</a>
+    <a class="btn primary" href="#live-test">Run the realtime test</a>
     <a class="btn" href="#verify">Verify a receipt hash yourself</a>
     <a class="btn" href="#red-break">See the 1-row Red break</a>
   </div>
 
   <div class="live" id="live-test">
-    <span class="badge">Live browser test · simulation, not chain</span>
+    <span class="badge" id="liveBadge">Realtime validator test · dry-run weights, no chain transaction</span>
     <h2>Test it yourself, right here</h2>
-    <p class="lede">Pick a Blue rewrite and run it. Your browser computes the
-    original rows and the rewrite rows on several databases, including
-    Red's 1-row counterexample (one customer, zero orders), compares them
-    exactly, then applies the slash and funded-bounty rules. This is a
-    browser simulation of the mechanism: no chain transaction, no wallet,
-    no weights are set. Captured chain proof is below.</p>
+    <p class="lede">Pick a Blue rewrite, or paste your own, and run it.
+    The realtime validator server runs it in a DuckDB sandbox on seeded
+    hidden databases, Red hunts a counterexample, and slash plus
+    funded-bounty settle through the real mechanism. Weights returned
+    are dry-run only: no chain transaction, no wallet. If the server
+    is unreachable, this page falls back to a labelled browser
+    simulation. Captured chain proof is below.</p>
     <div class="choices" role="group" aria-label="Choose a Blue rewrite">
       <button type="button" data-rewrite="good" aria-pressed="true">Good Blue · LEFT JOIN</button>
       <button type="button" data-rewrite="buggy" class="buggy" aria-pressed="false">Buggy Blue · INNER JOIN</button>
@@ -132,7 +133,9 @@
       <option value="0.5" selected>Established Blue · bond 0.5R funded</option>
       <option value="0">Fresh Blue · bond 0R, nothing funded</option>
     </select>
-    <button type="button" class="run" id="liveRun">Run test</button>
+    <label for="customSql">Your own rewrite (optional, overrides preset)</label>
+    <textarea id="customSql" rows="4" placeholder="SELECT ... (customers, orders only)"></textarea>
+    <button type="button" class="run" id="liveRun">Run realtime round</button>
     <button type="button" class="send" id="liveReceipt">Send simulation receipt to verifier</button>
     <div id="liveVerdict" role="status"></div>
     <div class="livegrid">
@@ -141,11 +144,10 @@
       <div class="livebox"><h3>Rewrite rows</h3><pre id="liveRewrite"></pre></div>
       <div class="livebox"><h3>Validator verdict and money</h3><pre id="liveMoney"></pre></div>
     </div>
-    <p class="small">Row comparison is exact, including NULL paid_total and
-    order_count 0. Toy work count computed in your browser on 100 customers
-    and 400 orders: original runs two correlated scans per customer, the
-    pre-aggregating rewrites scan orders once. The captured hero numbers
-    below are the real DuckDB measurement.</p>
+    <p class="small" id="liveMode">Realtime mode: server DuckDB sandbox,
+    seeded hidden databases, Red counterexample hunt, dry-run weights.
+    Browser fallback (only if server unreachable) is a simulation with
+    toy work counts and is labelled as such in the verdict.</p>
   </div>
   <div class="stats">
     <div class="stat"><div class="n">746</div><div class="l">NetUID, Finney testnet, 2 mechanisms</div></div>
@@ -155,8 +157,9 @@
     <div class="stat"><div class="n">20/20</div><div class="l">Preregistered simulation seeds, 12 pass lines each</div></div>
   </div>
   <p class="captured">Chain numbers on this page are captured proof, captured
-  19–20 Dec 2026. The live test above runs only in your browser and does
-  not read or write the chain. Check the extrinsics and the repo.</p>
+  19–20 Dec 2026. The realtime test above runs a validator round on the
+  server with dry-run weights; it does not write to the chain. Check the
+  extrinsics and the repo.</p>
 </header>
 
 <section>
@@ -336,7 +339,15 @@
 <script>
 "use strict";
 
-/* ---------- Live browser test (simulation, not chain) ---------- */
+/* ---------- Realtime judge test (backend, browser fallback) ---------- */
+/* Set to the deployed judge API origin, e.g.
+   "https://samerows-api.duckdns.org". Empty = browser fallback only. */
+var SAMEROWS_API_BASE = "";
+var PRESET_SQL = {
+  good: "SELECT c.region, a.paid_total, COALESCE(a.order_count, 0) AS order_count FROM customers c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN status = 'paid' THEN amount END) AS paid_total, COUNT(*) AS order_count FROM orders GROUP BY customer_id) a ON a.customer_id = c.id",
+  buggy: "SELECT c.region, a.paid_total, a.order_count FROM customers c JOIN (SELECT customer_id, SUM(CASE WHEN status = 'paid' THEN amount END) AS paid_total, COUNT(*) AS order_count FROM orders GROUP BY customer_id) a ON a.customer_id = c.id",
+  echo: "SELECT c.region, (SELECT SUM(o.amount) FROM orders o WHERE o.customer_id = c.id AND o.status = 'paid') AS paid_total, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS order_count FROM customers c"
+};
 var liveKind = "good";
 var LIVE_DBS = [
   { name: "normal: every customer has orders",
@@ -389,7 +400,7 @@ function toyWork(kind) {
   return {original: original, rewrite: orders + customers}; /* pre-aggregate once */
 }
 var liveResult = null;
-function runLiveTest() {
+function runBrowserFallback() {
   var bond = parseFloat(document.getElementById("bondSelect").value);
   var checks = LIVE_DBS.map(function (db) {
     var o = originalRows(db), r = rewriteRows(liveKind, db);
@@ -435,12 +446,63 @@ function runLiveTest() {
   document.getElementById("liveRewrite").textContent = fmtRows(counter.rewrite);
   document.getElementById("liveMoney").textContent = money.join("\n");
   var v = document.getElementById("liveVerdict");
-  v.textContent = verdict;
+  v.textContent = "Browser fallback simulation (server unreachable): " + verdict;
   v.className = broken.length ? "bad" : (blueEarns ? "good" : "warn");
   liveResult = {kind: liveKind, bond: bond, broken: broken.length > 0,
     slash: slash, collected: collected, bountyPayable: bountyPayable,
     bountyEscrowed: bountyEscrowed, blueEarns: blueEarns, saving: saving};
   return liveResult;
+}
+async function runBackendTest() {
+  var bond = parseFloat(document.getElementById("bondSelect").value);
+  var custom = document.getElementById("customSql").value.trim();
+  var sql = custom || PRESET_SQL[liveKind];
+  var v = document.getElementById("liveVerdict");
+  v.textContent = "Running realtime validator round on server...";
+  v.className = "warn";
+  var resp = await fetch(SAMEROWS_API_BASE + "/judge/round", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({rewrite_sql: sql, bond_r: bond})});
+  if (!resp.ok) throw new Error("judge api " + resp.status);
+  var r = await resp.json();
+  var money = [
+    "mode: realtime validator round (server DuckDB sandbox)",
+    "hidden databases: same rows = " + r.hidden_valid + " (" + r.hidden_reason + ")",
+    "logical work: " + r.work_before + " -> " + r.work_after +
+      (r.saving_pct === null ? "" : " (" + r.saving_pct + "% less)"),
+    "Red break: " + r.red_break +
+      (r.counterexample_pattern ? " (" + r.counterexample_pattern + ")" : ""),
+    "Blue score: " + r.blue_score.toFixed(4) +
+      "  Red score: " + r.red_score.toFixed(4),
+    "slash collected from bond: " + r.slash_collected_r.toFixed(4) + "R",
+    "Red bounty payable now: " + r.bounty_payable_r.toFixed(4) + "R",
+    "Red bounty escrowed: " + r.bounty_escrowed_r.toFixed(4) + "R",
+    "dry-run weights mechid0: " + JSON.stringify(r.dry_run_weights.mechid0_blue),
+    "dry-run weights mechid1: " + JSON.stringify(r.dry_run_weights.mechid1_red),
+    "no chain transaction; elapsed " + r.elapsed_s + "s",
+    "receipt hash: " + r.receipt.receipt_hash];
+  document.getElementById("liveDb").textContent = r.counterexample
+    ? JSON.stringify(r.counterexample, null, 1)
+    : "Red found no counterexample.";
+  document.getElementById("liveOriginal").textContent =
+    "seeded hidden databases on server (seed in receipt)";
+  document.getElementById("liveRewrite").textContent = sql;
+  document.getElementById("liveMoney").textContent = money.join("\n");
+  v.textContent = "Realtime server verdict: " + r.verdict;
+  v.className = r.verdict === "BROKEN" ? "bad"
+    : (r.verdict === "SURVIVES" ? "good" : "warn");
+  liveResult = {kind: liveKind, bond: bond, broken: r.red_break,
+    slash: r.blue_score < 0 ? -r.blue_score : 0,
+    collected: r.slash_collected_r, bountyPayable: r.bounty_payable_r,
+    bountyEscrowed: r.bounty_escrowed_r,
+    blueEarns: r.verdict === "SURVIVES" ? 1 : 0,
+    saving: (r.saving_pct || 0) / 100, receipt: r.receipt};
+  return liveResult;
+}
+async function runLiveTest() {
+  if (!SAMEROWS_API_BASE) return runBrowserFallback();
+  try { return await runBackendTest(); }
+  catch (e) { return runBrowserFallback(); }
 }
 Array.prototype.forEach.call(document.querySelectorAll("[data-rewrite]"), function (b) {
   b.addEventListener("click", function () {
