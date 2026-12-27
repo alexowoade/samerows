@@ -78,6 +78,17 @@ BURN_IN_CLEAN_ROUNDS = 5
 # capped per coldkey at the largest possible slash (0.5 x R, R<=1).
 HOLDBACK_FRACTION = 0.5
 HOLDBACK_CAP = 0.5
+# Fraction of the PRE-ROUND bond returned to a Blue on each clean
+# earning round. A bond that is never returned is dead money, and
+# self-attack then recovers 80% of dead value; with release, the
+# bond has opportunity value the attacker forfeits. Pre-round only,
+# so a first earning round withholds exactly as before.
+HOLDBACK_RELEASE_FRACTION = 0.25
+# Cosmetic-variant sharing: rewrites whose logical work is within
+# this relative band of each other split at most the best saving in
+# the band, so +0 / ELSE NULL clones under separate coldkeys cannot
+# multiply the round's Blue reward.
+NEAR_EQUAL_WORK_BAND = 0.02
 # Bounty payable per unit of slash actually collected (0.4R / 0.5R).
 BOUNTY_PER_COLLECTED_SLASH = BOUNTY_FACTOR / SLASH_FACTOR
 
@@ -104,6 +115,8 @@ def mechanism_config() -> dict:
         "burn_in_clean_rounds": BURN_IN_CLEAN_ROUNDS,
         "holdback_fraction": HOLDBACK_FRACTION,
         "holdback_cap": HOLDBACK_CAP,
+        "holdback_release_fraction": HOLDBACK_RELEASE_FRACTION,
+        "near_equal_work_band": NEAR_EQUAL_WORK_BAND,
         "bounty_per_collected_slash": BOUNTY_PER_COLLECTED_SLASH,
         "duckdb_pinned": pinned_duckdb_version(),
         "duckdb_installed": duckdb_version(),
@@ -303,6 +316,7 @@ def score_round(
     non_reveal_penalty_coldkeys: dict[int, str] | None = None,
     task_id: str = "",
     standing_best: dict | None = None,
+    standing_screener=None,
 ) -> RoundResult:
     """Score one round.
 
@@ -372,6 +386,40 @@ def score_round(
         provisional[blue.uid] = saving
         receipt["provisional_reward"] = saving
         result.receipts.append(receipt)
+
+    # Cosmetic-variant sharing: canonical-hash dedup collapses exact
+    # clones, but +0 / ELSE NULL variants hash differently and each
+    # earned in full under separate coldkeys. Rewrites with near-equal
+    # logical work now split at most the best saving in their band,
+    # so farming variants cannot multiply the round reward. Genuinely
+    # different work levels are in different bands and unaffected.
+    earning = sorted((uid for uid, p in provisional.items() if p > 0),
+                     key=lambda u: blue_work.get(u, 0))
+    clusters: list[list[int]] = []
+    for uid in earning:
+        work = blue_work.get(uid, 0)
+        if clusters:
+            anchor = blue_work.get(clusters[-1][0], 0)
+            if anchor and abs(work - anchor) <= NEAR_EQUAL_WORK_BAND * anchor:
+                clusters[-1].append(uid)
+                continue
+        clusters.append([uid])
+    for cluster in clusters:
+        if len(cluster) < 2:
+            continue
+        total = sum(provisional[u] for u in cluster)
+        cap = max(provisional[u] for u in cluster)
+        if total > cap > 0:
+            scale = cap / total
+            for uid in cluster:
+                provisional[uid] *= scale
+            for receipt in result.receipts:
+                if receipt.get("role") == "blue" \
+                        and receipt.get("uid") in cluster \
+                        and "provisional_reward" in receipt:
+                    receipt["provisional_reward"] = provisional[
+                        receipt["uid"]]
+                    receipt["near_equal_work_share"] = scale
 
     broken: set[int] = set()
     broken_stake: dict[int, float] = {}
@@ -454,10 +502,33 @@ def score_round(
     if standing_sql and result.standing_best_rerun_work is not None:
         candidates.append((result.standing_best_rerun_work, standing_sql))
     if candidates:
-        best_work, best_sql = min(candidates, key=lambda c: c[0])
-        result.new_standing_best_work = best_work
-        result.new_standing_best = {"task_id": task_id, "sql": best_sql,
-                                    "work": best_work}
+        # A wrong rewrite that survives one round must not poison the
+        # baseline: when a screener is supplied (validator live mode
+        # passes the reference Red engine; it is opt-in because a
+        # full hunt costs ~20s), candidates are screened in work
+        # order and any with a verified counterexample is evicted
+        # from the ratchet, including the previous standing SQL.
+        chosen = None
+        for cand_work, cand_sql in sorted(candidates,
+                                          key=lambda c: c[0]):
+            if standing_screener is not None:
+                found = standing_screener(
+                    original_sql, cand_sql, list(ddl), allowed_tables)
+                if found:
+                    result.receipts.append({
+                        "role": "standing_best_screen",
+                        "reason": "counterexample_found_evicted",
+                        "pattern": found.get("pattern"),
+                        "work": cand_work})
+                    continue
+            chosen = (cand_work, cand_sql)
+            break
+        if chosen is not None:
+            best_work, best_sql = chosen
+            result.new_standing_best_work = best_work
+            result.new_standing_best = {"task_id": task_id,
+                                        "sql": best_sql,
+                                        "work": best_work}
 
     # Role-aware debt settlement. Debt is keyed by coldkey when known,
     # so hotkey rotation under the same coldkey cannot whitewash a
@@ -481,6 +552,9 @@ def score_round(
         return f"ck:{coldkey_of[uid]}" if uid in coldkey_of else f"uid:{uid}"
 
     active_ledger = ledger if ledger is not None else RewardDebtLedger()
+    # Bond balances before this round: release is computed on these,
+    # never on money withheld this same round.
+    pre_round_holdback = dict(active_ledger.holdback)
 
     # Pass 1: slashes and non-reveal penalties enter coldkey debt
     # FIRST, so a penalised/slashed coldkey cannot earn on another
@@ -520,7 +594,8 @@ def score_round(
         if escrowed > 0:
             active_ledger.escrow_bounty(
                 ledger_key(event["red_uid"]), event["red_uid"],
-                ledger_key(event["target_uid"]), escrowed)
+                ledger_key(event["target_uid"]), escrowed,
+                red_coldkey=coldkey_of.get(event["red_uid"], ""))
         event["receipt"]["slash_collected"] = collected
         event["receipt"]["bounty_payable_now"] = payable
         event["receipt"]["bounty_escrowed"] = escrowed
@@ -544,6 +619,13 @@ def score_round(
                 continue
             for rel in active_ledger.release_bounties(
                     key, amount, BOUNTY_PER_COLLECTED_SLASH):
+                # UID reassignment guard: an escrowed bounty belongs
+                # to the coldkey that earned it. If that UID now maps
+                # to a different coldkey, do not credit the new owner.
+                escrow_ck = rel.get("red_coldkey") or ""
+                current_ck = coldkey_of.get(rel["red_uid"], "")
+                if escrow_ck and current_ck and escrow_ck != current_ck:
+                    continue
                 red_key = rel["red_key"]
                 debt_before = active_ledger.debt.get(red_key, 0.0)
                 adjusted = active_ledger.apply(
@@ -587,6 +669,32 @@ def score_round(
     # debt repayment in either pass credit adjusted_red.
     result.adjusted_blue = settle_positive(
         result.blue_scores, blues, withhold=True)
+    # Bond release: a clean earning Blue gets back a fraction of its
+    # pre-round bond as payable credit (settled against any debt
+    # first). This gives the bond opportunity value, so breaking
+    # your own rewrite forfeits future releases instead of
+    # recovering dead money at 80 cents on the dollar.
+    for blue in blues:
+        if blue.uid in broken or provisional.get(blue.uid, 0.0) <= 0:
+            continue
+        key = ledger_key(blue.uid)
+        pre_balance = pre_round_holdback.get(key, 0.0)
+        if pre_balance <= 0:
+            continue
+        released = active_ledger.release_holdback(
+            key, HOLDBACK_RELEASE_FRACTION * pre_balance)
+        if released <= 0:
+            continue
+        debt_before = active_ledger.debt.get(key, 0.0)
+        credit = active_ledger.apply({key: released})[key]
+        repaid = debt_before - active_ledger.debt.get(key, 0.0)
+        if repaid > 0:
+            release_against_repayment(key, repaid)
+        result.adjusted_blue[blue.uid] = (
+            result.adjusted_blue.get(blue.uid, 0.0) + credit)
+        result.receipts.append({
+            "role": "holdback_release", "uid": blue.uid,
+            "released": released, "credited": credit})
     result.adjusted_red = settle_positive(payable_scores, reds)
     for uid, credit in released_credits.items():
         result.adjusted_red[uid] = (

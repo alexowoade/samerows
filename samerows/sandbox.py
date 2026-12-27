@@ -3,7 +3,8 @@
 Design rules (see docs/INCENTIVE_DESIGN.md):
 - Allowlist, never blocklist: only validator-owned tables and approved
   deterministic functions may appear in a candidate rewrite.
-- Exact comparison: values compare with their types, no float rounding.
+- Typed comparison: values compare with their types; float cells
+  allow 1e-9 relative tolerance (AVG rounding), all else exact.
 - Every candidate runs in a disposable worker process with a hard timeout.
 - Logical work is DuckDB intermediate rows on pinned versions, threads=1.
 """
@@ -122,6 +123,13 @@ def validate_sql(sql: str, allowed_tables: set[str]) -> tuple[bool, str]:
                              exp.Except)):
         return False, f"forbidden_root_node: {type(tree).__name__}"
     allowed = {t.lower() for t in allowed_tables} | _cte_names(tree)
+    # Recursive CTEs are a timeout-evasion vector: a rewrite can stay
+    # cheap on hidden databases and recurse forever only on Red's
+    # counterexample rows, escaping the slash via candidate timeout.
+    # No legitimate equivalence rewrite needs recursion here.
+    for node in tree.walk():
+        if isinstance(node, exp.With) and node.args.get("recursive"):
+            return False, "recursive_cte_forbidden"
     for node in tree.walk():
         if isinstance(node, FORBIDDEN_NODES):
             return False, f"forbidden_ast_node: {type(node).__name__}"
@@ -312,12 +320,35 @@ def run_query(setup: list[str], sql: str, timeout_s: float = 2.0,
     return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
+def _cells_equal(a, b) -> bool:
+    if a == b:
+        return True
+    # Float cells only: AVG over DECIMAL returns DOUBLE accumulated
+    # in plan order, so an equivalent rewrite can differ by float
+    # rounding alone. Relative tolerance 1e-9 absorbs rounding;
+    # every other type (int, decimal, string, bool, null) is exact,
+    # and 1 vs 1.0 still differ by type tag.
+    if a[0] == "float" and b[0] == "float":
+        try:
+            fa, fb = float(a[1]), float(b[1])
+        except (TypeError, ValueError):
+            return False
+        import math
+        return math.isclose(fa, fb, rel_tol=1e-9, abs_tol=1e-12)
+    return False
+
+
 def _rows_equal(original_rows, candidate_rows, ordered: bool) -> bool:
     orig = [tuple(tuple(cell) for cell in row) for row in original_rows]
     cand = [tuple(tuple(cell) for cell in row) for row in candidate_rows]
-    if ordered:
-        return orig == cand
-    return Counter(orig) == Counter(cand)
+    if len(orig) != len(cand):
+        return False
+    if not ordered:
+        orig.sort(key=repr)
+        cand.sort(key=repr)
+    return all(len(o) == len(c) and all(
+        _cells_equal(a, b) for a, b in zip(o, c))
+        for o, c in zip(orig, cand))
 
 
 def evaluate_rewrite(
@@ -387,13 +418,31 @@ def check_counterexample(
     if "error" in orig:
         return False, f"original_error: {orig['error']}"
     if "error" in cand:
-        # A wall-clock timeout proves only that this machine was slow;
-        # counting it as a break would slash an honest Blue on a
-        # loaded validator. Deterministic candidate errors (bad
-        # column, type error on Red rows) remain breaks.
+        # Infrastructure failure is not evidence about the rewrite.
+        if str(cand["error"]).startswith("worker_failed"):
+            return False, f"candidate_worker_failed_not_a_break: {cand['error']}"
         if cand["error"] == "timeout":
-            return False, "candidate_timeout_not_a_break"
-        return True, f"candidate_error: {cand['error']}"
+            # A single wall-clock timeout may mean a loaded validator,
+            # so retry once with a 4x budget. The original already
+            # finished on this <=50-row counterexample database; a
+            # candidate that still cannot finish is not equivalent in
+            # any usable sense and must not evade the slash by timing
+            # out (recursive CTEs are also rejected in validate_sql).
+            cand = run_query(setup, candidate_sql, timeout_s * 4,
+                             rows_by_table=rows_by_table,
+                             allowed_tables=allowed_tables)
+            if "error" in cand:
+                if str(cand["error"]).startswith("worker_failed"):
+                    return False, ("candidate_worker_failed_not_a_break: "
+                                   f"{cand['error']}")
+                if cand["error"] == "timeout":
+                    return True, "candidate_timeout_after_retry"
+                return True, f"candidate_error: {cand['error']}"
+            # Retry succeeded: fall through to row comparison below.
+        else:
+            # Deterministic candidate errors (bad column, type error
+            # on Red rows) remain breaks.
+            return True, f"candidate_error: {cand['error']}"
     if orig.get("schema") != cand.get("schema"):
         return True, "schema_differ"
     if _rows_equal(orig["rows"], cand["rows"], ordered):

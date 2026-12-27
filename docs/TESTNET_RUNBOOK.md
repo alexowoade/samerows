@@ -67,7 +67,8 @@ the vertical. Order matters; each live step only on Alex's word.
    --name commit_reveal_weights_enabled --value true` (verify exact
    name/value form against btcli 11.3.15 help before running).
 5. Subnet identity set on chain (name SameRows, description, repo URL).
-6. Separate non-owner miner coldkeys: `miner_blue` and `miner_red` as
+6. Separate miner coldkeys funded by the operator (all neurons
+   operator-run): `miner_blue` and `miner_red` as
    their own wallets, funded by transfer from samerows_dev, registered
    from those coldkeys. Zero owner-miner overlap.
 7. Validator sets two weight rows per round: Blue weights on mechid 0,
@@ -75,12 +76,12 @@ the vertical. Order matters; each live step only on Alex's word.
    returns blue_weights_mechid_0 and red_weights_mechid_1).
 8. After NetUID proof: minimal SameRowsEscrow on Subtensor EVM testnet
    (chain 945) calling IGamma/IMetagraph precompiles to settle paid
-   optimization jobs, plus zero-PII GitHub PR check. Phase 2, only
+   optimization jobs, plus no-row-data GitHub PR check. Phase 2, only
    after dual-mechanism weights are proven live.
 
 ## Live deployment log
 
-- 19 Dec 2026: subnet created on Finney testnet. NetUID 746,
+- 19 Dec 2026: subnet created on Bittensor testnet. NetUID 746,
   registered block 8696671, price 1.0 test TAO, fee 0.001731779,
   registration tx 8696671-0006, owner coldkey
   5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7.

@@ -8,7 +8,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     # Full gate: pytest (incl. Hypothesis properties), demo,
-    # benchmark, the preregistered 20-seed multi-round simulation
+    # benchmark, the fixed-seed 20-seed multi-round simulation
     # and both Assay mechanisms. The simulation is the long pole.
     timeout-minutes: 30
     steps:
@@ -28,7 +28,7 @@ jobs:
         run: |
           PYTHONPATH=. python -c "from fastapi.testclient import TestClient; from gateway.app import create_app; r = TestClient(create_app()).get('/health'); assert r.status_code == 200 and r.json()['status'] == 'ok', r.text; print(r.json())"
           python integrations/github_action/samerows_pr_check.py --help
-      - name: Preregistered 20-seed simulation
+      - name: Fixed-seed 20-seed simulation
         run: PYTHONPATH=. python scripts/simulate_20_seeds.py
       - name: Assay incentive gate (hardened mechanism must hold)
         run: assay run scripts/assay_adapter.py

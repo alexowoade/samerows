@@ -2,7 +2,7 @@
 
 **Same rows. Less work. Break it if you can.**
 
-SameRows is a Bittensor Track 1 subnet (Finney testnet NetUID 746) where two miner roles compete:
+SameRows is a Bittensor Track 1 subnet (Bittensor testnet NetUID 746) where two miner roles compete:
 
 - **Blue Optimizers** rewrite slow analytical SQL to reduce deterministic
   logical work while returning exactly the same rows.
@@ -33,8 +33,9 @@ rounds run separately from the operator PC.
 - Allowlist SQL validation: only validator-owned tables and approved
   deterministic functions. `random()`, file reads, DDL/DML and unknown
   tables are rejected before execution.
-- Exact typed row comparison. No float rounding: `1`, `1.0`, `True` and
-  `"1"` are different values.
+- Typed row comparison: `1`, `1.0`, `True` and `"1"` are different
+  values; float cells allow 1e-9 relative tolerance (AVG rounding),
+  everything else exact. Summed money columns are DECIMAL.
 - Disposable worker process per query with a hard timeout, row cap,
   single-thread pinned DuckDB, external access disabled.
 - Deterministic logical work: DuckDB operator intermediate rows plus
@@ -42,6 +43,8 @@ rounds run separately from the operator PC.
   charged for the scan, not just its output. Five repeat runs of the
   demo evaluation returned identical work: 16000.
 - Benchmark: 10 tasks, 3 schemas, all reported including 0.0% tasks.
+  The 95.1% self-join and 60.3% window rewrites are handwritten,
+  not miner output; four of ten tasks save under the 5% floor.
   Regenerated 25 Dec 2026 under pinned DuckDB 2.0.1: correlated
   decorrelation 26735 -> 16000 (40.2% less), redundant self-join
   410210 -> 20210 (95.1%), window RANK 101171 -> 40200 (60.3%),
@@ -56,12 +59,13 @@ rounds run separately from the operator PC.
   then Red breaks it with a one-row counterexample (a customer with no
   orders). Blue scores negative, Red earns a bounty, and Blue + Red
   combined net negative.
-- 191 tests (189 passed + 2 skipped, DuckDB 2.0.1, rerun 25 Dec 2026; one stale site-wording assertion updated and rerun), including Layers 1-7 security, economics, sandbox, miner,
+- 200 tests (198 passed + 2 skipped, DuckDB 2.0.1, clean rerun 27 Dec 2026 after Opus audit fixes), including Layers 1-7 security, economics, sandbox, miner,
   auth and validator-loop regressions. Role-aware debt settlement:
   mechid 0 weights come only from adjusted Blue scores and mechid 1
   only from adjusted Red scores, credited to the exact earning UID,
-  so a dummy Red submission cannot leak a Blue score into the Red pool. Assay: all 7 scenarios HELD, wired to the real
-  mechanism settlement. 20-seed preregistered simulation: see
+  so a dummy Red submission cannot leak a Blue score into the Red pool. Assay: all 7 scenarios HELD on an abstract settlement model
+  with an adapter-level 0.25 quality gate (not the full SQL
+  scoring path). 20-seed fixed-seed simulation: see
   docs/SIMULATION_PROOF.md.
 - Blue miner: self-verifying candidate search over eight transforms
   (correlated decorrelation, pre-aggregation before join, UNION ALL
@@ -98,14 +102,15 @@ PYTHONPATH=. python scripts/run_live_round.py --blue 1@http://127.0.0.1:8091 --r
 
 ## Honest status
 
-Live on Finney testnet as **NetUID 746**, registered 19 Dec 2026 at
+Live on Bittensor testnet as **NetUID 746**, registered 19 Dec 2026 at
 block 8696671 (tx 8696671-0006) and activated (extrinsic 8696937-0006).
 Mainnet-grade testnet configuration, all proven with extrinsics:
 max_allowed_uids 128, native dual mechanisms live (mechid 0 Blue,
 mechid 1 Red, equal 50/50 split, extrinsic 8697044-0006),
 commit-reveal weights on, subnet identity set on chain (extrinsic
 8697073-0006), UID 0 validator, UID 1 Blue miner and UID 2 Red miner
-registered from separate non-owner coldkeys, and validator weight rows
+registered from separate coldkeys funded by the operator (all
+neurons operator-run; not third-party miners), and validator weight rows
 committed on both mechanisms (mechid 0 extrinsic 8697130-0006, mechid 1
 extrinsic 8697134-0006). Full log in `docs/TESTNET_RUNBOOK.md`.
 
@@ -143,7 +148,9 @@ Red-defended, not a formal proof. See `docs/LIMITATIONS.md` and
   and burn-in: docs/SIMULATION_PROOF.md. Assay naive control fails
   5 of 7 adversaries where the hardened mechanism holds 7 of 7:
   docs/ASSAY_REPORT.md.
-- Zero-PII GitHub PR Action (`integrations/github_action/`), Gamma-ready
+- No-row-data GitHub PR Action (`integrations/github_action/`; SQL
+  literals/histogram min-max can still carry personal data if
+  supplied), Gamma-ready
   gateway (`gateway/app.py`, in-memory jobs, no billing yet), dialect
   hazard checker (`samerows/dialects.py`), and a minimal escrow contract
   (`contracts/SameRowsEscrow.sol`) that is NOT deployed; precompile
@@ -160,12 +167,12 @@ as a CI gate, not part of the subnet.
 
 ## Structural upgrades (20 Dec 2026, before Checkpoint 2 video)
 
-- Schema-agnostic histogram-weighted hidden databases
-  (`samerows/generator.py`): any validator DDL, seeded empty/edge/
-  Zipf-skewed tables respecting PK/FK/NOT NULL/CHECK best effort,
-  column histograms (distinct/null/min/max/buckets) wired into
-  synthesis with zero row data. ValidatorLoop and the GitHub PR
-  Action both use the weighting.
+- Schema-agnostic hidden databases (`samerows/generator.py`): any
+  validator DDL, seeded empty/edge/Zipf-skewed tables respecting
+  PK/FK/NOT NULL/CHECK best effort. Histogram weighting exists in
+  the generator and GitHub PR Action; ValidatorLoop accepts
+  histograms but run_live_round passes none, so live rounds are
+  not histogram-weighted today.
 - AST-guided Red falsifier (`samerows/red_engine.py`): literal and
   boundary mining (numeric v-1/v/v+1/v+0.01, string case/unseen,
   IN/CASE/BETWEEN), HAVING threshold group sizes k-1/k/k+1, and
@@ -181,7 +188,9 @@ as a CI gate, not part of the subnet.
 - One-command receipt replay (`scripts/verify_receipt.py`): hash
   chain, sr25519 signature, seed re-derivation, score/weight
   re-execution with L1 diff (same DuckDB version caveat stated in
-  the report). Two-validator consensus test: identical weights.
+  the report). Two-validator consensus test: identical weights with identical
+  local state, separate mock miners and fixed databases (not a
+  network test).
 - Escrow compiled clean with solc 0.8.24, NOT deployed; deployment
   runbook in contracts/README.md (btcli evm abi first, chain 945).
 - Postgres cost-parity script (`scripts/postgres_parity.py`) is
@@ -202,7 +211,8 @@ as a CI gate, not part of the subnet.
   8737157-0007. This exposed the stake-floor bug.
 - Live008 (25 Dec, STAGED buggy Blue, after stake-floor fix):
   break stake 0.05, slash collected 0.025 from the funded bond,
-  Red bounty payable 0.02, mechid 1 weights {2: 0.02, 0: 0.98},
+  Red mechid 1 weight 0.02 submitted (bond is a ledger entry, no
+  bonded tokens moved), mechid 1 weights {2: 0.02, 0: 0.98},
   extrinsics 8737334-0006 / 8737337-0006. Detail:
   docs/LIVE_ROUNDS_006_008.json.
 - Realtime judge API live at https://samerows-api.duckdns.org

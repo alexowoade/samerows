@@ -1,7 +1,7 @@
 """Deterministic hidden-database generator, schema-agnostic.
 
 Same seed, same databases, on every validator. That property is what
-lets honest validators derive identical weights.
+lets honest validators with identical local state derive identical weights.
 
 Backwards compatibility: generate_databases(seed, count) with no
 ddl/histograms returns the original demo-schema databases byte for

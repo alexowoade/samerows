@@ -119,7 +119,7 @@ def load_benchmark_tasks():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return [(name, orig, cand)
-            for name, orig, cand, _dbs, _allowed in module.TASKS]
+            for name, orig, cand, _dbs, _allowed, _source in module.TASKS]
 
 
 def duckdb_work():
@@ -131,7 +131,7 @@ def duckdb_work():
         spec.loader.exec_module(module)
         from samerows.sandbox import evaluate_rewrite, original_work
         work = {}
-        for name, orig, cand, dbs, allowed in module.TASKS:
+        for name, orig, cand, dbs, allowed, _source in module.TASKS:
             ev = evaluate_rewrite(orig, cand, dbs, allowed)
             if ev.valid:
                 work[name] = (original_work(orig, dbs), ev.logical_work)

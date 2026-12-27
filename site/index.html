@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SameRows proof explorer — NetUID 746</title>
-<meta name="description" content="Same rows. Less work. Break it if you can. Captured proof for SameRows, Bittensor Finney testnet NetUID 746.">
+<meta name="description" content="Same rows. Less work. Break it if you can. Captured proof for SameRows, Bittensor testnet NetUID 746.">
 <style>
   :root{
     --bg:#071426; --bg2:#0b1e38; --card:#0e2547; --card2:#102c54;
@@ -109,7 +109,7 @@
 <div class="wrap">
 
 <header>
-  <span class="badge">Bittensor Finney testnet · NetUID 746</span>
+  <span class="badge">Bittensor testnet · NetUID 746</span>
   <h1>Same rows. <span class="hl">Less work.</span><br>Break it if you can.</h1>
   <p class="sub">Blue miners rewrite SQL so it returns identical rows for less
   deterministic logical work. Red miners earn a bounty for a counterexample
@@ -140,8 +140,8 @@
     </div>
     <label for="bondSelect">Blue holdback bond</label>
     <select id="bondSelect">
-      <option value="0.5" selected>Established Blue · bond 0.5R funded</option>
-      <option value="0">Fresh Blue · bond 0R, nothing funded</option>
+      <option value="0.5" selected>Established Blue · bond 0.5 funded (score units)</option>
+      <option value="0">Fresh Blue · bond 0, nothing funded</option>
     </select>
     <label for="customSql">Your own rewrite (optional, overrides preset)</label>
     <textarea id="customSql" rows="4" placeholder="SELECT ... (customers, orders only)"></textarea>
@@ -160,11 +160,11 @@
     toy work counts and is labelled as such in the verdict.</p>
   </div>
   <div class="stats">
-    <div class="stat"><div class="n">746</div><div class="l">NetUID, Finney testnet, 2 mechanisms</div></div>
-    <div class="stat"><div class="n">0.02</div><div class="l">Red bounty paid on chain, live008 staged break</div></div>
+    <div class="stat"><div class="n">746</div><div class="l">NetUID, Bittensor testnet, 2 mechanisms</div></div>
+    <div class="stat"><div class="n">0.02</div><div class="l">Red mechid 1 weight submitted, live008 staged break (operator-run)</div></div>
     <div class="stat"><div class="n">26735 → 16000</div><div class="l">Hero logical work, DuckDB 2.0.1, 40.2% less, same rows</div></div>
     <div class="stat"><div class="n">7/7 vs 2/7</div><div class="l">Assay scenarios held: hardened vs naive baseline</div></div>
-    <div class="stat"><div class="n">20/20</div><div class="l">Preregistered simulation seeds, 12 pass lines each</div></div>
+    <div class="stat"><div class="n">20/20</div><div class="l">Fixed-seed simulation, 12 pass lines each</div></div>
   </div>
   <p class="captured">Chain numbers on this page are captured proof, captured
   19–25 Dec 2026. The realtime test above runs a validator round on
@@ -176,7 +176,7 @@
 <section>
   <h2>One finished job, three roles</h2>
   <p class="lede">Real input, deterministic verification, an adversary paid to
-  break it, then weights and a signed receipt anyone can recompute.</p>
+  break it, then weights and a signed receipt whose hash anyone can recompute from the full receipt.</p>
   <div class="grid">
     <div class="card"><div class="tag blue">Blue · mechid 0</div>
       <h3>Rewrite for less work</h3>
@@ -248,13 +248,14 @@
         <td class="mono">8737154-0006 / 8737157-0007</td></tr>
     <tr><td class="mono">live008 · STAGED</td>
         <td>Same staged buggy Blue after the stake-floor fix. Slash
-        0.025 collected from the funded bond, <strong>Red paid
-        0.02</strong>, mechid 1 weights {2: 0.02, 0: 0.98}.</td>
+        0.025 collected from the funded bond, <strong>Red mechid 1 weight 0.02 submitted</strong> (bond is a ledger entry; no bonded tokens moved), mechid 1 weights {2: 0.02, 0: 0.98}.</td>
         <td class="mono">8737334-0006 / 8737337-0006</td></tr>
   </table></div>
   <p class="small">Staged means the buggy Blue was submitted on purpose
-  to prove the Red market end to end on chain. It is not claimed as an
-  organic third-party break. A fresh bondless Blue still pays Red 0
+  to prove the Red market end to end on chain. All neurons were
+  operator-run on separate coldkeys funded by the operator. It is
+  not claimed as an organic third-party break, and no emission or
+  post-live008 revealed weights are shown here. A fresh bondless Blue still pays Red 0
   now; the bounty is funded only by slash actually collected.</p>
 </section>
 
@@ -280,20 +281,23 @@
   <p class="lede">Logical work before → after, captured 19 Dec 2026 on pinned
   DuckDB 2.0.1 (<span class="mono">scripts/benchmark.py</span>,
   <span class="mono">docs/PROOF.md</span>). Flat results stay in the table:
-  a rewrite that saves nothing earns nothing. Determinism check, 5 runs:
+  a rewrite that saves nothing earns nothing. The two largest
+  savings (95.1% self-join, 60.3% window) are handwritten rewrites,
+  not miner output; the hero 40.2% is the miner transform. Four of
+  ten tasks save under the 5% floor and would earn zero. Determinism check, 5 runs:
   hero rewrite work [16000] every time.</p>
   <div class="tablewrap"><table>
-    <tr><th>Task</th><th class="num">Original</th><th class="num">Rewrite</th><th class="num">Less work</th></tr>
-    <tr><td class="mono">correlated_subquery_decorrelation</td><td class="num">26735</td><td class="num">16000</td><td class="num good">40.2%</td></tr>
-    <tr><td class="mono">redundant_self_join_elimination</td><td class="num">410210</td><td class="num">20210</td><td class="num good">95.1%</td></tr>
-    <tr><td class="mono">union_all_branch_merge</td><td class="num">25430</td><td class="num">25220</td><td class="num">0.8%</td></tr>
-    <tr><td class="mono">preaggregation_before_join</td><td class="num">10211</td><td class="num">9549</td><td class="num">6.5%</td></tr>
-    <tr><td class="mono">having_to_where_pushdown</td><td class="num">532</td><td class="num">532</td><td class="num">0.0%</td></tr>
-    <tr><td class="mono">or_equalities_to_in</td><td class="num">30210</td><td class="num">26215</td><td class="num">13.2%</td></tr>
-    <tr><td class="mono">distinct_removal_with_group_by</td><td class="num">630</td><td class="num">610</td><td class="num">3.2%</td></tr>
-    <tr><td class="mono">in_to_exists_billing</td><td class="num">6979</td><td class="num">6979</td><td class="num">0.0%</td></tr>
-    <tr><td class="mono">not_in_to_not_exists_billing</td><td class="num">1675</td><td class="num">1118</td><td class="num">33.3%</td></tr>
-    <tr><td class="mono">window_rank_vs_correlated_count</td><td class="num">101171</td><td class="num">40200</td><td class="num good">60.3%</td></tr>
+    <tr><th>Task</th><th class="num">Original</th><th class="num">Rewrite</th><th class="num">Less work</th><th>Rewrite source</th></tr>
+    <tr><td class="mono">correlated_subquery_decorrelation</td><td class="num">26735</td><td class="num">16000</td><td class="num good">40.2%</td><td>miner transform</td></tr>
+    <tr><td class="mono">redundant_self_join_elimination</td><td class="num">410210</td><td class="num">20210</td><td class="num good">95.1%</td><td>handwritten</td></tr>
+    <tr><td class="mono">union_all_branch_merge</td><td class="num">25430</td><td class="num">25220</td><td class="num">0.8%</td><td>miner transform</td></tr>
+    <tr><td class="mono">preaggregation_before_join</td><td class="num">10211</td><td class="num">9549</td><td class="num">6.5%</td><td>miner transform</td></tr>
+    <tr><td class="mono">having_to_where_pushdown</td><td class="num">532</td><td class="num">532</td><td class="num">0.0%</td><td>miner transform</td></tr>
+    <tr><td class="mono">or_equalities_to_in</td><td class="num">30210</td><td class="num">26215</td><td class="num">13.2%</td><td>miner transform</td></tr>
+    <tr><td class="mono">distinct_removal_with_group_by</td><td class="num">630</td><td class="num">610</td><td class="num">3.2%</td><td>miner transform</td></tr>
+    <tr><td class="mono">in_to_exists_billing</td><td class="num">6979</td><td class="num">6979</td><td class="num">0.0%</td><td>miner transform</td></tr>
+    <tr><td class="mono">not_in_to_not_exists_billing</td><td class="num">1675</td><td class="num">1118</td><td class="num">33.3%</td><td>miner transform</td></tr>
+    <tr><td class="mono">window_rank_vs_correlated_count</td><td class="num">101171</td><td class="num">40200</td><td class="num good">60.3%</td><td>handwritten</td></tr>
   </table></div>
   <p class="small"><span class="warn">Honest limit:</span> logical work is a
   DuckDB metric. Whether it tracks Postgres buffer traffic is
@@ -310,15 +314,15 @@
       <p>Same adversaries, two mechanisms. The naive baseline (no dedup, no
       coldkey cap, no floor, replay allowed) lets 5 of 7 attacks through:
       weight copying 1.007, collusion ring 3.034, sybil farm 0.577, stale
-      replay 1.152, noise flood 0.080. The hardened settlement core holds
+      replay 1.152, noise flood 0.080. The hardened abstract settlement model (adapter-level 0.25 quality gate; not the full SQL scoring path) holds
       all 7. CI enforces both directions, so weakening either turns it red.
       Full tables: <span class="mono">docs/ASSAY_REPORT.md</span>.</p></div>
-    <div class="card"><div class="tag val">Simulation · rerun 25 Dec 2026</div>
+    <div class="card"><div class="tag val">Simulation · rerun 27 Dec 2026</div>
       <h3>20/20 seeds, 12 pass lines</h3>
-      <p>Preregistered seeds 1–20, locked config hash
-      <span class="hash">b6e828b6119e1b77d9c5d9a525aa0b53dc4c89a1368c7ab742ac458cd416b708</span>.
+      <p>Fixed seeds 1–20, locked config hash
+      <span class="hash">07cd24015e3fc61a894258af862880e38575e1469c50203a737b4313550890c9</span>.
       Good rewrite earns, echo earns 0, random() rejected, buggy Blue
-      slashed, Red paid, self-attack net negative, debt survives hotkey
+      slashed, Red bounty payable, self-attack net negative, debt survives hotkey
       rotation, clones and sybil second earners get 0, crowded
       self-attack still loses, disposable-coldkey bounty capped.
       Full output: <span class="mono">docs/SIMULATION_PROOF.md</span>.</p></div>
@@ -363,7 +367,7 @@
 </section>
 
 <footer>
-  <p><strong>SameRows</strong> · Finney testnet NetUID 746 · captured proof,
+  <p><strong>SameRows</strong> · Bittensor testnet NetUID 746 · captured proof,
   19–25 Dec 2026 · <a href="https://github.com/alexowoade/samerows">github.com/alexowoade/samerows</a></p>
   <p>Proof files in the repo: <span class="mono">docs/PROOF.md</span>,
   <span class="mono">docs/LIVE_ROUND_005.json</span>,
@@ -461,10 +465,10 @@ function runBrowserFallback() {
     verdict = "BROKEN — rows differ. Red wins the counterexample.";
     money.push("databases checked: " + checks.length);
     checks.forEach(function (c) { money.push((c.equal ? "same rows  " : "ROWS DIFFER") + "  " + c.name); });
-    money.push("Blue slash: 0.5R");
-    money.push("slash collected from holdback bond: " + collected.toFixed(2) + "R");
-    money.push("Red bounty payable now (cap 0.8 x collected): " + bountyPayable.toFixed(2) + "R");
-    money.push("Red bounty escrowed until Blue repays: " + bountyEscrowed.toFixed(2) + "R");
+    money.push("Blue slash: 0.5 (score units, simulation)");
+    money.push("slash collected from holdback bond: " + collected.toFixed(2));
+    money.push("Red bounty payable now (cap 0.8 x collected): " + bountyPayable.toFixed(2));
+    money.push("Red bounty escrowed until Blue repays: " + bountyEscrowed.toFixed(2));
     if (bond === 0) money.push("fresh Blue funds no bounty: attacking your own rewrite through a second coldkey collects 0");
     money.push("Blue earns: 0");
   } else if (saving > 0.05) {
@@ -495,6 +499,26 @@ function runBrowserFallback() {
     bountyEscrowed: bountyEscrowed, blueEarns: blueEarns, saving: saving};
   return liveResult;
 }
+function extractReceiptRaw(rawText) {
+  /* Slice the receipt object out of the raw response text so number
+     lexemes (1.0 weights) survive exactly for hash verification. */
+  var marker = rawText.indexOf('"receipt":');
+  if (marker < 0) return null;
+  var start = rawText.indexOf("{", marker);
+  if (start < 0) return null;
+  var depth = 0, inStr = false, esc = false;
+  for (var i = start; i < rawText.length; i++) {
+    var c = rawText[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (c === "\\") esc = true;
+      else if (c === '"') inStr = false;
+    } else if (c === '"') inStr = true;
+    else if (c === "{") depth++;
+    else if (c === "}") { depth--; if (depth === 0) return rawText.slice(start, i + 1); }
+  }
+  return null;
+}
 async function runBackendTest() {
   var bond = parseFloat(document.getElementById("bondSelect").value);
   var custom = document.getElementById("customSql").value.trim();
@@ -502,11 +526,25 @@ async function runBackendTest() {
   var v = document.getElementById("liveVerdict");
   v.textContent = "Running realtime validator round on server...";
   v.className = "warn";
-  var resp = await fetch(SAMEROWS_API_BASE + "/judge/round", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({rewrite_sql: sql, bond_r: bond})});
-  if (!resp.ok) throw new Error("judge api " + resp.status);
-  var r = await resp.json();
+  var resp;
+  try {
+    resp = await fetch(SAMEROWS_API_BASE + "/judge/round", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({rewrite_sql: sql, bond_r: bond})});
+  } catch (e) {
+    var netErr = new Error("network unreachable: " + e.message);
+    netErr.isNetwork = true;
+    throw netErr;
+  }
+  var rawText = await resp.text();
+  if (!resp.ok) {
+    var detail = rawText;
+    try { detail = JSON.parse(rawText).detail || rawText; } catch (e) {}
+    var httpErr = new Error("judge api " + resp.status + ": " + detail);
+    httpErr.status = resp.status;
+    throw httpErr;
+  }
+  var r = JSON.parse(rawText);
   var money = [
     "mode: realtime validator round (server DuckDB sandbox)",
     "hidden databases: same rows = " + r.hidden_valid + " (" + r.hidden_reason + ")",
@@ -516,9 +554,9 @@ async function runBackendTest() {
       (r.counterexample_pattern ? " (" + r.counterexample_pattern + ")" : ""),
     "Blue score: " + r.blue_score.toFixed(4) +
       "  Red score: " + r.red_score.toFixed(4),
-    "slash collected from bond: " + r.slash_collected_r.toFixed(4) + "R",
-    "Red bounty payable now: " + r.bounty_payable_r.toFixed(4) + "R",
-    "Red bounty escrowed: " + r.bounty_escrowed_r.toFixed(4) + "R",
+    "slash collected from bond: " + r.slash_collected_r.toFixed(4),
+    "Red bounty payable now: " + r.bounty_payable_r.toFixed(4),
+    "Red bounty escrowed: " + r.bounty_escrowed_r.toFixed(4),
     "dry-run weights mechid0: " + JSON.stringify(r.dry_run_weights.mechid0_blue),
     "dry-run weights mechid1: " + JSON.stringify(r.dry_run_weights.mechid1_red),
     "no chain transaction; elapsed " + r.elapsed_s + "s",
@@ -538,13 +576,34 @@ async function runBackendTest() {
     collected: r.slash_collected_r, bountyPayable: r.bounty_payable_r,
     bountyEscrowed: r.bounty_escrowed_r,
     blueEarns: r.verdict === "SURVIVES" ? 1 : 0,
-    saving: (r.saving_pct || 0) / 100, receipt: r.receipt};
+    saving: (r.saving_pct || 0) / 100, receipt: r.receipt,
+    receiptRaw: extractReceiptRaw(rawText)};
   return liveResult;
 }
 async function runLiveTest() {
-  if (!SAMEROWS_API_BASE) return runBrowserFallback();
+  var custom = document.getElementById("customSql").value.trim();
+  if (!SAMEROWS_API_BASE) {
+    if (custom) return showLiveError(
+      "Custom SQL needs the realtime server; the browser simulation " +
+      "only runs the three presets and will not pretend to run yours.");
+    return runBrowserFallback();
+  }
   try { return await runBackendTest(); }
-  catch (e) { return runBrowserFallback(); }
+  catch (e) {
+    /* Fall back ONLY on network failure with a preset. HTTP errors
+       (422 invalid SQL, 429 rate limit, 503) are shown as themselves;
+       simulating a preset over rejected custom SQL once displayed
+       SURVIVES for DROP TABLE. */
+    if (e.isNetwork && !custom) return runBrowserFallback();
+    return showLiveError(e.message);
+  }
+}
+function showLiveError(message) {
+  var v = document.getElementById("liveVerdict");
+  v.textContent = "Realtime test error: " + message;
+  v.className = "bad";
+  liveResult = null;
+  return null;
 }
 Array.prototype.forEach.call(document.querySelectorAll("[data-rewrite]"), function (b) {
   b.addEventListener("click", function () {
@@ -552,13 +611,23 @@ Array.prototype.forEach.call(document.querySelectorAll("[data-rewrite]"), functi
     Array.prototype.forEach.call(document.querySelectorAll("[data-rewrite]"), function (x) {
       x.setAttribute("aria-pressed", x === b ? "true" : "false");
     });
-    runLiveTest();
+    document.getElementById("liveVerdict").textContent =
+      "Preset selected. Click Run realtime round.";
+    document.getElementById("liveVerdict").className = "warn";
   });
 });
-document.getElementById("bondSelect").addEventListener("change", runLiveTest);
+/* No auto-run on preset/bond/page-load: each run counts against the
+   judge API rate limit, and judges should see the verdict for the
+   SQL they actually chose. */
 document.getElementById("liveRun").addEventListener("click", runLiveTest);
 document.getElementById("liveReceipt").addEventListener("click", async function () {
-  var r = runLiveTest();
+  var r = await runLiveTest();
+  if (!r) return;
+  if (r.receiptRaw) {
+    document.getElementById("receiptInput").value = r.receiptRaw;
+    document.getElementById("verify").scrollIntoView();
+    return;
+  }
   function num(n) { return {__rawNumber: String(n)}; }
   var payload = {
     round_id: "browser-simulation-not-a-chain-round",
@@ -583,7 +652,6 @@ document.getElementById("liveReceipt").addEventListener("click", async function 
   document.getElementById("receiptInput").value = "{\n" + lines.join(",\n") + "\n}";
   document.getElementById("verify").scrollIntoView();
 });
-runLiveTest();
 
 /* ---------- 1-row Red break stepper ---------- */
 var STEPS = [

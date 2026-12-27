@@ -308,11 +308,22 @@ def correlated_scalar_decorrelation(tree) -> bool:
         if extra:
             cond = " AND ".join(
                 p.sql(dialect="duckdb") for p in extra)
+            case_arg = f"CASE WHEN {cond} THEN {arg.sql(dialect='duckdb')} END"
             if name == "COUNT" and isinstance(arg, exp.Star):
                 agg_sql = f"COUNT(CASE WHEN {cond} THEN 1 END)"
+            elif name == "AVG":
+                # AVG over DECIMAL returns DOUBLE and accumulates in
+                # plan order, so pre-aggregated AVG(CASE...) can
+                # differ from correlated AVG by float rounding alone.
+                # SUM over DECIMAL is exact; divide once at the end.
+                agg_sql = (f"CAST(SUM({case_arg}) / "
+                           f"NULLIF(COUNT({case_arg}), 0) AS DOUBLE)")
             else:
-                agg_sql = (f"{name}(CASE WHEN {cond} THEN "
-                           f"{arg.sql(dialect='duckdb')} END)")
+                agg_sql = f"{name}({case_arg})"
+        elif name == "AVG":
+            arg_sql = arg.sql(dialect="duckdb")
+            agg_sql = (f"CAST(SUM({arg_sql}) / "
+                       f"NULLIF(COUNT({arg_sql}), 0) AS DOUBLE)")
         else:
             agg_sql = agg.sql(dialect="duckdb")
         agg_defs.append((alias, agg_sql, name == "COUNT"))

@@ -46,14 +46,15 @@ the current section at the end.
 
 ## Testnet proof (19 Dec 2026, supersedes the stub note above)
 
-- Subnet created on Finney testnet: NetUID 746, block 8696671,
+- Subnet created on Bittensor testnet: NetUID 746, block 8696671,
   tx 8696671-0006, activated extrinsic 8696937-0006.
 - max_allowed_uids 128 (extrinsic 8696978-0006); mechanism count 2 live
   (extrinsic 8697044-0006), mechid 0 Blue, mechid 1 Red, equal split.
 - Commit-reveal weights True; subnet identity on chain
   (extrinsic 8697073-0006).
 - Metagraph block 8697120: 3/128 neurons, UID 0 validator, UID 1 Blue,
-  UID 2 Red, miners on separate non-owner coldkeys.
+  UID 2 Red, miners on separate coldkeys funded by the operator
+  (all neurons operator-run).
 - Validator weight rows committed: mechid 0 to UID 1
   (extrinsic 8697130-0006), mechid 1 to UID 2 (extrinsic 8697134-0006),
   reveal round 34969760.
@@ -153,7 +154,9 @@ Benchmark, 10 tasks, 3 schemas, all reported:
   pass lines per seed (docs/SIMULATION_PROOF.md), Assay naive control
   2/7 HELD (5 THROUGH) vs hardened 7/7 HELD (docs/ASSAY_REPORT.md),
   CI enforces both directions.
-- Zero-PII gateway and GitHub PR Action with Red verification and
+- No-row-data gateway and GitHub PR Action (SQL literals and
+  histogram min/max can still carry personal data if supplied)
+  with Red verification and
   dialect hazard checks, dialect transpiler, GTM/mainnet doc.
 - Escrow contract written, undeployed and uncompiled; precompile
   addresses/ABIs to confirm via `btcli evm abi` before deployment.
@@ -167,7 +170,7 @@ Benchmark, 10 tasks, 3 schemas, all reported:
 
 ## Live round live003 on NetUID 746 (19 Dec 2026)
 
-- End-to-end round on Finney testnet, operator PC, commit 7a6ba0c
+- End-to-end round on Bittensor testnet, operator PC, commit 7a6ba0c
   receipts: Blue UID 1 logical work 2208 -> 944, score 0.572464,
   standing best ratcheted to 944. Red UID 2 found no break in the
   good rewrite and filed nothing, so mechid 1 burned cleanly.
@@ -202,7 +205,8 @@ Benchmark, 10 tasks, 3 schemas, all reported:
   with literal/HAVING/diff targeting; task bank rotation with
   post-commit hidden derivation; env-gated LLM proposer verified
   by sandbox + Red self-check; verify_receipt.py replay +
-  2-validator consensus identical weights.
+  2-validator consensus identical weights with identical local
+  state, separate mock miners, fixed databases (not a network test).
 - Escrow compiled solc 0.8.24 clean (44 ABI entries, runtime
   9389 bytes), not deployed. Postgres parity not yet measured,
   no correlation claimed. Static proof explorer in site/,
@@ -267,3 +271,10 @@ number sets are never mixed, and receipts record version and pin.
   b6e828b6119e1b77d9c5d9a525aa0b53dc4c89a1368c7ab742ac458cd416b708,
   20/20 seeds passed all 12 pass lines. Full output appended to
   docs/SIMULATION_PROOF.md.
+
+## Opus audit fixes rerun, 27 Dec 2026
+
+- pytest: 198 passed + 2 skipped (DuckDB 2.0.1, clean single run).
+- Simulation: 20/20 fixed seeds, config_hash 07cd24015e3fc61a894258af862880e38575e1469c50203a737b4313550890c9 (docs/SIMULATION_PROOF.md).
+- Benchmark hero unchanged: 26735 -> 16000 (40.2%), miner source labelled; handwritten tasks labelled.
+- Full receipts published for live001-live005; live006-live008 summary-only until operator publishes full receipts. No new chain round in this fix batch.

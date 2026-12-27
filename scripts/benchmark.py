@@ -1,7 +1,10 @@
 """Honest benchmark: 10 tasks, 3 schemas, every result reported.
 
-Miner-generated rewrites come from samerows.transforms.rewrite, so the
-benchmark measures what the Blue miner actually produces. Negative
+Most rewrites come from samerows.transforms.rewrite (what the Blue
+miner produces); redundant_self_join_elimination and
+window_rank_vs_correlated_count are HANDWRITTEN candidates (no miner
+transform produces them yet) and are labelled as such in output.
+Negative
 results stay in the table. Logical work counts scan input
 (rows_scanned) since the Layer 3 metric change; numbers are not
 comparable to pre-Layer-3 runs and are reported as measured.
@@ -20,7 +23,7 @@ from samerows.transforms import rewrite
 BILLING_DDL = [
     "CREATE TABLE accounts (id INTEGER PRIMARY KEY, plan VARCHAR NOT NULL)",
     "CREATE TABLE subscriptions (id INTEGER PRIMARY KEY, "
-    "account_id INTEGER NOT NULL, mrr DOUBLE NOT NULL, "
+    "account_id INTEGER NOT NULL, mrr DECIMAL(18,2) NOT NULL, "
     "status VARCHAR NOT NULL)",
     "CREATE TABLE churned (account_id INTEGER NOT NULL)",
 ]
@@ -128,26 +131,32 @@ TASKS = [
 ]
 
 # Fill miner-generated candidates where candidate is None.
+# (name, original, candidate, databases, allowed, source)
 _FILLED = []
 for _name, _orig, _cand, _dbs, _allowed in TASKS:
     if _cand is None:
         _ddl = DDL if _allowed == ALLOWED_TABLES else (
             BILLING_DDL if _allowed == BILLING_TABLES else CATALOG_DDL)
         _cand = miner(_orig, _ddl)
-    _FILLED.append((_name, _orig, _cand, _dbs, _allowed))
+        _source = "miner"
+    elif _name == "correlated_subquery_decorrelation":
+        _source = "miner"  # candidate is miner(ORIGINAL_SQL, DDL)
+    else:
+        _source = "handwritten"
+    _FILLED.append((_name, _orig, _cand, _dbs, _allowed, _source))
 TASKS = _FILLED
 
 
 def main() -> None:
-    for name, original, candidate, databases, allowed in TASKS:
+    for name, original, candidate, databases, allowed, source in TASKS:
         baseline = original_work(original, databases)
         ev = evaluate_rewrite(original, candidate, databases, allowed)
         if ev.valid:
             pct = 100 * (baseline - ev.logical_work) / baseline
-            print(f"{name}: {baseline} -> {ev.logical_work} "
+            print(f"{name} [{source}]: {baseline} -> {ev.logical_work} "
                   f"logical work ({pct:.1f}% less)")
         else:
-            print(f"{name}: REJECTED {ev.reason}")
+            print(f"{name} [{source}]: REJECTED {ev.reason}")
     works = {
         evaluate_rewrite(ORIGINAL_SQL, miner(ORIGINAL_SQL, DDL),
                          HIDDEN_DATABASES, ALLOWED_TABLES).logical_work

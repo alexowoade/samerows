@@ -1,7 +1,7 @@
 {
   "captured": "25 Dec 2026 from operator-PC validator receipts; staged rounds labelled staged",
   "netuid": 746,
-  "network": "Finney testnet",
+  "network": "Bittensor testnet",
   "duckdb_version_operator_pc": "1.4.1",
   "rounds": [
     {
@@ -51,7 +51,7 @@
     },
     {
       "round_id": "live008",
-      "label": "STAGED buggy Blue; Red paid from funded holdback bond",
+      "label": "STAGED buggy Blue; Red mechid 1 weight 0.02 submitted, funded by slash collected from holdback bond ledger entry; all neurons operator-run",
       "block_number": 8737329,
       "block_hash": "0x4068f4b5033ace9dee5dd388d94c60b424e9fae335036728f4ff33c20b2aeecf",
       "blue_uid": 1,

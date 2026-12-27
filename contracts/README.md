@@ -183,7 +183,7 @@ First real exercise, testnet funds only, tiny amount. It settles
 against the already-issued live005 round receipt so the on-chain
 record ties to a real, checkable off-chain proof:
 
-- Round: `live005`, NetUID 746 Finney testnet.
+- Round: `live005`, NetUID 746 Bittensor testnet.
 - Receipt hash: `0x568745406c069b94cde235aa283c8cd79177b4999ec007a3592d2f4d2b45c79f`
   (summary in `docs/LIVE_ROUND_005.json`; weights mechid 0
   `{1: 0.5509433962264151, 0: 0.4490566037735849}`, mechid 1

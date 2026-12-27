@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import secrets
+import threading
 import time
 from collections import defaultdict, deque
 
@@ -76,7 +77,11 @@ _FAST_COUNTEREXAMPLES = [
 
 
 def _red_hunt(rewrite_sql: str) -> dict | None:
-    digest = canonical_hash(rewrite_sql)
+    # Cache key is the RAW SQL hash, not canonical_hash: canonical
+    # form strips output aliases, but the sandbox treats different
+    # column names as a break, so a renamed-column variant cached
+    # first made the correct version return BROKEN.
+    digest = hashlib.sha256(rewrite_sql.encode()).hexdigest()
     if digest in _RED_CACHE:
         return _RED_CACHE[digest]
     found = None
@@ -94,6 +99,16 @@ def _red_hunt(rewrite_sql: str) -> dict | None:
     if len(_RED_CACHE) < 256:
         _RED_CACHE[digest] = found
     return found
+
+
+def git_sha() -> str | None:
+    """Deployed code identity for /health and receipts.
+
+    config_hash covers mechanism constants/versions, not code. The
+    operator sets SAMEROWS_GIT_SHA at deploy; unset means unknown,
+    never invented.
+    """
+    return os.environ.get("SAMEROWS_GIT_SHA", "").strip() or None
 
 
 def _env_int(name: str, default: int) -> int:
@@ -119,6 +134,10 @@ def create_app(rate_limit: int | None = None,
         rate_window_s if rate_window_s is not None
         else float(_env_int("SAMEROWS_JUDGE_RATE_WINDOW_S", 60)))
     app.state.rounds_run = 0
+    # Each round spawns DuckDB workers (up to 256MB each); cap
+    # concurrent rounds so judge traffic cannot OOM the service.
+    app.state.round_semaphore = threading.Semaphore(
+        max(1, _env_int("SAMEROWS_JUDGE_MAX_CONCURRENT", 2)))
     hits: dict[str, deque] = defaultdict(deque)
 
     def check_rate_limit(request: Request) -> None:
@@ -149,6 +168,7 @@ def create_app(rate_limit: int | None = None,
                 "duckdb_version": duckdb_version(),
                 "duckdb_pin_error": pin_error,
                 "config_hash": config_hash(),
+                "git_sha": git_sha(),
                 "rounds_run": app.state.rounds_run,
                 "rate_limit": app.state.rate_limit,
                 "rate_window_s": app.state.rate_window_s}
@@ -159,11 +179,25 @@ def create_app(rate_limit: int | None = None,
                 "ddl": DDL, "original_sql": ORIGINAL_SQL,
                 "allowed_tables": sorted(ALLOWED_TABLES),
                 "note": "Submit a rewrite of original_sql. Hidden "
-                        "databases are seeded per round on the server; "
-                        "Red then hunts a counterexample."}
+                        "databases are seeded per round on the server "
+                        "(every customer has orders, so plausible-but-"
+                        "wrong rewrites pass validation and Red is the "
+                        "test; live validator databases also include "
+                        "edge cases). Red tries known-shape "
+                        "counterexamples first, then the full hunt."}
 
     @app.post("/judge/round")
     def judge_round(req: JudgeRoundRequest, request: Request) -> dict:
+        if not app.state.round_semaphore.acquire(blocking=False):
+            raise HTTPException(
+                status_code=503,
+                detail="judge busy: too many concurrent rounds, retry")
+        try:
+            return _judge_round(req, request)
+        finally:
+            app.state.round_semaphore.release()
+
+    def _judge_round(req: JudgeRoundRequest, request: Request) -> dict:
         check_rate_limit(request)
         pin_error = duckdb_pin_error()
         if pin_error:
@@ -191,7 +225,11 @@ def create_app(rate_limit: int | None = None,
             reds, ALLOWED_TABLES, ledger=ledger,
             task_id="hero-correlated-subquery")
         app.state.rounds_run += 1
-        broken = bool(red_break)
+        # Verdict comes from score_round settlement, not from the
+        # hunt alone: a hunt result the mechanism rejects (or a
+        # cache artefact) must not display BROKEN beside a positive
+        # Blue score.
+        broken = result.blue_scores.get(BLUE_UID, 0.0) < 0
         blue_receipt = next(
             (r for r in result.receipts if r.get("role") == "blue"), {})
         red_receipt = next(
@@ -231,6 +269,7 @@ def create_app(rate_limit: int | None = None,
                 str(k): v for k, v in result.red_weights.items()},
             "duckdb_version": duckdb_version(),
             "config_hash": config_hash(),
+            "git_sha": git_sha(),
             "signature": None,
             "signer_hotkey": None,
         }

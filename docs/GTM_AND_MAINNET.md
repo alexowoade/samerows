@@ -1,6 +1,6 @@
 # SameRows GTM and mainnet economics
 
-Status: planning document. SameRows is live on Finney **testnet**
+Status: planning document. SameRows is live on Bittensor **testnet**
 (NetUID 746, registered 19 Dec 2026, block 8696671; dual mechanism,
 mechid 0 Blue / mechid 1 Red, live split 50/50). There is **no
 mainnet subnet, no deployed escrow contract, and no paying customer**
@@ -28,7 +28,11 @@ the savings. The wedge is the GitHub PR check
 (`gateway/`) for teams that want optimization as a service call, then
 paid subnet jobs for queries the local rule engine cannot crack.
 
-## Zero-PII posture (the sales argument and the constraint)
+## No-row-data posture (the sales argument and the constraint)
+
+Zero-PII here means no table rows ingested; SQL literals and
+histogram string min/max can still contain personal data if a
+customer supplies them, so inputs must be reviewed.
 
 - Inputs are SQL text, schema DDL, and optional aggregate column
   histograms. The PR check rejects `INSERT`s in the schema file and
@@ -45,7 +49,7 @@ paid subnet jobs for queries the local rule engine cannot crack.
 ## Pricing tiers (illustrative)
 
 Assumption: pricing anchored to a fraction of measured warehouse
-savings is attractive but unverifiable by us under zero-PII, so tiers
+savings is attractive but unverifiable by us under no-row-data, so tiers
 are flat per seat/repo with a job allowance. Illustrative only:
 
 | Tier | Price (illustrative) | Includes |

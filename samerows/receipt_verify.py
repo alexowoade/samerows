@@ -227,14 +227,23 @@ def _reexecute(receipt: dict, *, task_name=None, task_seed=0,
         if hidden_databases is None and receipt.get("seed") is not None:
             hidden_databases = task.hidden_databases(
                 data_seed=int(receipt["seed"]))
+    if hidden_databases is None and ddl \
+            and receipt.get("seed") is not None:
+        # Generic derivation: ValidatorLoop receipts embed seed + DDL,
+        # so hidden databases re-derive without a --task flag (the
+        # demo DDL without histograms takes the generator's demo
+        # path, matching how the loop generated them).
+        from samerows.generator import generate_databases
+        hidden_databases = generate_databases(
+            int(receipt["seed"]), count=3, ddl=list(ddl))
     missing = []
     if not original_sql:
         missing.append("original_sql (--task or --original-sql)")
     if not ddl:
         missing.append("ddl (--task or --ddl-file)")
     if not blue_submissions:
-        missing.append("blue submissions (--blue-sql); the receipt "
-                       "stores canonical hashes, not SQL")
+        missing.append("blue submissions (--blue-sql); this receipt "
+                       "does not embed them")
     if hidden_databases is None:
         missing.append("hidden databases (derived from receipt seed "
                        "only for --task demo/<bank schema>, or supply "
@@ -244,8 +253,9 @@ def _reexecute(receipt: dict, *, task_name=None, task_seed=0,
             "reexecution", "not_reexecutable",
             "insufficient data to re-execute; missing: "
             + "; ".join(missing)
-            + ". ValidatorLoop receipts do not embed SQL/DDL/"
-              "submissions, so this is reported, not faked.")
+            + ". Current ValidatorLoop receipts embed SQL/DDL/"
+              "submissions/seed; legacy or summary receipts may not, "
+              "and that is reported, not faked.")
     if not allowed_tables:
         # Derive from DDL table names.
         import sqlglot
@@ -386,9 +396,12 @@ def verify_round_receipt(receipt, *, prev=None, chain_receipts=None,
                      "receipt_shape", "skipped",
                      "summary file, not the full ValidatorLoop "
                      "receipt; hash/signature/seed cannot be "
-                     "recomputed from a summary. Verify the full "
-                     "receipts_live005/round_live005.json from the "
-                     "operator PC instead")]}, 2)
+                     "recomputed from a summary. Full receipts for "
+                     "live001-live005 are in the repo (receipts/, "
+                     "receipts_live/, receipts_live004/, "
+                     "receipts_live005/); live006-live008 are "
+                     "summary-only until the operator publishes the "
+                     "full round receipts")]}, 2)
 
     claimed_hash = receipt.get("receipt_hash")
     if not claimed_hash:

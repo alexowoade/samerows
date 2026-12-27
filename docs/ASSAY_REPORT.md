@@ -8,7 +8,7 @@ assay run scripts/assay_naive.py     # naive control, exit 1 expected
 ```
 
 The hardened adapter (`scripts/assay_adapter.py`) feeds Assay's
-evaluate() quality into the real settlement core,
+evaluate() quality into an abstract settlement model,
 `samerows.mechanism.settle_provisional`: saving floor, earliest-
 commit digest deduplication, replay/history rejection, one earning
 hotkey per coldkey, and capped weights whose remainder burns
@@ -16,7 +16,12 @@ instead of normalizing up. The naive baseline
 (`scripts/assay_naive.py`) is the control group with none of that:
 no dedup, no coldkey cap, no floor, replay allowed, weights
 normalized to sum to 1. Assay's abstraction carries no SQL, so this
-report covers the settlement layer only; SQL validity, canonical
+report covers the abstract settlement model only, with an
+adapter-level QUALITY_FLOOR=0.25 gate (mechanism floor is 0.05;
+without the adapter gate, noise_flood at quality 0.073 went
+through, see docs/PROOF.md). It is not the full score_round path:
+digest-history replay rejection exists only in settle_provisional.
+SQL validity, canonical
 hashing and counterexample checking are proven by pytest (including
 `tests/test_properties.py`) and the 20-seed simulation
 (`docs/SIMULATION_PROOF.md`).

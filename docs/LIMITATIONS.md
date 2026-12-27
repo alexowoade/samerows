@@ -39,8 +39,11 @@
   https://samerows.pages.dev shows captured chain proof plus a
   realtime judge test (dry-run weights, no chain write) backed by
   https://samerows-api.duckdns.org. Live008 (25 Dec 2026, staged
-  buggy Blue, labelled staged) paid Red 0.02 from the funded bond
-  on chain; it is not an organic third-party break. The 80/20
+  buggy Blue, labelled staged) submitted a Red mechid 1 weight of 0.02 funded by slash
+  collected from the bond ledger entry (no bonded tokens moved;
+  all neurons operator-run, separate coldkeys funded by the
+  operator); it is not an organic third-party break, and no
+  emission or post-live008 revealed weights are captured. The 80/20
   split remains an operator step; chain split is still 50/50.
 - Red bounties need challenge windows long enough for Reds to search.
   Window length is a governed parameter, tuned on testnet.
@@ -68,9 +71,15 @@
   --block-number with --discover). There is no block:<n> fallback.
 - Standing best is per task and rerun on each round's databases;
   work numbers are never compared across databases or tasks.
-- A candidate wall-clock timeout is not a Red break (slow machine
-  must not slash an honest Blue); TABLESAMPLE/USING SAMPLE is
-  rejected in validation.
+  Standing-best candidates can be screened with the reference Red
+  engine before ratcheting (--screen-standing-best, ~20s/round,
+  opt-in); without it a wrong rewrite surviving one round can
+  become the baseline until a Red breaks it.
+- A candidate wall-clock timeout is retried once at 4x budget;
+  still timing out on a <=50-row counterexample the original
+  finished is a break (timeout evasion), while worker/infra
+  failure is not. Recursive CTEs and TABLESAMPLE/USING SAMPLE
+  are rejected in validation.
 - NetUID 746 registered 19 Dec 2026, block 8696671, tx 8696671-0006,
   activated extrinsic 8696937-0006. Dual mechanisms live (mechid 0 Blue,
   mechid 1 Red, extrinsic 8697044-0006), commit-reveal weights on,
@@ -93,3 +102,23 @@
   rate-limit window clears around block 8704244, not live; chain
   split is 50/50. Validator loop is implemented (dry-run default);
   escrow deployment remains pending explicit approval.
+- Assay 7/7 is on an abstract settlement model with an adapter-level
+  0.25 quality gate, not the full SQL scoring path (score_round);
+  without the adapter gate, noise_flood quality 0.073 went through.
+- Same weights on every validator only with identical ledger,
+  standing-best and clean-round state; those are validator-local.
+- Burn-in: LiveChainReader does not supply age_epochs, so only
+  validator-tracked clean rounds drive the ramp in live rounds.
+- ValidatorLoop accepts histograms but run_live_round passes none;
+  live hidden databases are not histogram-weighted today.
+- Zero-PII means no table rows ingested; SQL literals and histogram
+  string min/max can still contain personal data if supplied.
+- config_hash covers mechanism constants and versions, not code;
+  receipts/health carry git_sha only when SAMEROWS_GIT_SHA is set
+  at deploy.
+- Full round receipts are published for live001-live005;
+  live006-live008 remain summary-only until the operator publishes
+  the full receipts from the PC. No organic third-party miner,
+  Postgres parity measurement, or consecutive unattended rounds yet.
+- Red earns nothing when Blues are correct; no canary income yet.
+  Task bank has three templates sharing one pattern family.

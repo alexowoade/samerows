@@ -213,7 +213,7 @@ def test_miner_auth_requires_validator_permit_and_binds_reveal():
     assert post("/blue/commit", validator).status_code == 200
     # Attacker cannot reveal (403 at middleware), commit survives.
     assert post("/reveal", attacker).status_code == 403
-    assert "blue:r-auth:1" in _commits
+    assert any(k.startswith("blue:r-auth:1:") for k in _commits)
     # Bound validator reveals fine.
     resp = post("/reveal", validator)
     assert resp.status_code == 200 and resp.json()["revealed"] is True
@@ -233,7 +233,7 @@ def test_reveal_bound_hotkey_mismatch_does_not_pop():
     out = reveal(RevealTask(uid=7, round_id="r-bind", role="blue"),
                  FakeRequest())
     assert out == {"revealed": False, "reason": "reveal_hotkey_mismatch"}
-    assert "blue:r-bind:7" in _commits  # steal attempt deleted nothing
+    assert any(k.startswith("blue:r-bind:7:") for k in _commits)
     _commits.pop("blue:r-bind:7", None)
 
 
@@ -247,7 +247,7 @@ def test_tablesample_rejected():
         assert not ok and "TableSample" in reason, (sql, reason)
 
 
-def test_candidate_timeout_is_not_a_break(monkeypatch):
+def test_candidate_timeout_after_retry_is_a_break(monkeypatch):
     import samerows.sandbox as sandbox
 
     real_run = sandbox.run_query
@@ -266,7 +266,7 @@ def test_candidate_timeout_is_not_a_break(monkeypatch):
     is_break, reason = check_counterexample(
         ORIGINAL_SQL, BUGGY_REWRITE, list(DDL), ALLOWED_TABLES,
         rows_by_table=COUNTEREXAMPLE_ROWS)
-    assert not is_break and reason == "candidate_timeout_not_a_break"
+    assert is_break and reason == "candidate_timeout_after_retry"
 
 
 def test_live_round_refuses_placeholder_seed():

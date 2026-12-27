@@ -24,7 +24,7 @@ rewrite loses money.
 - Realtime judge API (dry-run weights): https://samerows-api.duckdns.org
   (health: https://samerows-api.duckdns.org/health)
 - License: MIT (LICENSE)
-- Testnet NetUID: 746 (Finney testnet, registered 19 Dec 2026 block
+- Testnet NetUID: 746 (Bittensor testnet, registered 19 Dec 2026 block
   8696671, tx 8696671-0006, activated extrinsic 8696937-0006; dual
   mechanisms mechid 0 Blue / mechid 1 Red extrinsic 8697044-0006,
   commit-reveal on, identity extrinsic 8697073-0006, Blue UID 1 and
@@ -48,14 +48,15 @@ rewrite loses money.
   from post-commit block hash, persistent ledger, dual-mechanism
   weights, hash-chained signed receipts; btauth/1 sr25519 request
   auth; read-only smoke test and dry-run live-round scripts.
-- 191 tests (189 passed + 2 skipped, DuckDB 2.0.1, rerun 25 Dec 2026),
+- 200 tests (198 passed + 2 skipped, DuckDB 2.0.1, clean rerun 27 Dec 2026),
   including Hypothesis properties; Assay naive 2/7 vs hardened 7/7
   (docs/ASSAY_REPORT.md); multi-round 12-line simulation;
-  zero-PII gateway + GitHub PR Action; dialect hazard checker;
+  no-row-data gateway + GitHub PR Action; dialect hazard checker;
   escrow compiled, undeployed; GTM doc; revealed weights block 8697609
   mechid 0 `{0: {1: 1.0}}`, mechid 1 `{0: {2: 1.0}}`.
-  Assay 7/7 scenarios held wired to the real mechanism, 20-seed
-  preregistered simulation 20/20 (docs/SIMULATION_PROOF.md).
+  Assay 7/7 scenarios held on an abstract settlement model with
+  adapter-level 0.25 quality gate, 20-seed
+  fixed-seed simulation 20/20 (docs/SIMULATION_PROOF.md).
 - Benchmark: 10 tasks, 3 schemas, all reported including 0.0% tasks;
   DuckDB 2.0.1 highlights 40.2%, 95.1%, 60.3%, 33.3%; DuckDB 1.4.1 table differs (docs/PROOF.md).
 - 20 Dec structural upgrades: schema-agnostic histogram-weighted
@@ -70,7 +71,9 @@ rewrite loses money.
   (extrinsics 8737034-0006 / 8737037-0006); live007 staged buggy
   Blue was broken by Red but paid 0, exposing the stake-floor bug
   (8737154-0006 / 8737157-0007); live008 staged buggy Blue after
-  the fix paid Red 0.02 from the bond, mechid 1 {2: 0.02, 0: 0.98}
+  the fix submitted Red mechid 1 weight 0.02 funded by bond slash
+  collected (ledger entry, no bonded tokens moved), mechid 1
+  {2: 0.02, 0: 0.98}
   (8737334-0006 / 8737337-0006). Realtime judge API live with
   dry-run weights. Benchmark regenerated under both DuckDB pins;
   1.4.1 IN-to-EXISTS is -133.3% and reported, not hidden.
@@ -112,7 +115,9 @@ is rejected before execution.
 0.025 was collected from its funded bond and Red was paid 0.02.
 Fresh bondless Blue pays Red 0, so self-farming collects nothing.
 2:20 Proof: tests, proof page, verify_receipt replay, Assay naive 2/7 vs hardened 7/7, 20-seed
-simulation 20/20, revealed dual weights block 8697609, zero-PII PR
+simulation 20/20, revealed dual weights block 8697609
+  (snapshot predates validator-loop scoring; plumbing proof only),
+  no-row-data PR
 Action and gateway,
 determinism check identical across five runs, benchmark numbers
 including the 0.0% tasks, live NetUID 746 dual mechanisms.

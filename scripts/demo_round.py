@@ -1,4 +1,10 @@
-"""Run one full Blue/Red round locally and print the receipts."""
+"""Run one full Blue/Red round locally and print the receipts.
+
+Fresh ledger: the buggy Blue has no funded holdback bond, so Red's
+nominal bounty is ESCROWED, not payable now. That is the two-coldkey
+fix working, not a demo bug; an established Blue with a bond funds
+the payable bounty (see live008 / judge API bond selector).
+"""
 import json
 import sys
 from pathlib import Path
@@ -35,6 +41,9 @@ def main() -> None:
     )
     print(json.dumps(result.receipts, indent=2))
     print("Scores:", result.scores)
+    print("Bounty payable now:", result.bounty_payable)
+    print("Bounty escrowed (fresh ledger, no bond):",
+          result.bounty_escrowed)
     print("Weights:", result.weights)
     good = next(r for r in result.receipts if r.get("uid") == 1)
     if good["valid"]:

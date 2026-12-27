@@ -1,4 +1,4 @@
-"""Read-only live check of SameRows NetUID 746 on Finney testnet.
+"""Read-only live check of SameRows NetUID 746 on Bittensor testnet.
 
 Reads metagraph, hyperparameters, mechanism count/split, subnet
 identity and revealed dual-mechanism weights when the installed

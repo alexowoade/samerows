@@ -1,4 +1,4 @@
-"""Preregistered 20-seed simulation, Layer 6 multi-round version.
+"""Fixed-seed 20-seed simulation (seeds and pass lines fixed in code; no external preregistration timestamp), Layer 6 multi-round version.
 
 Seeds 1..20 and every pass line below are fixed in this file (and in
 the locked CONFIG, whose sha256 is printed on every run) before
@@ -26,7 +26,7 @@ History, preserved:
 
 Pass lines, every seed (12):
 Round 1: good_earns, echo_zero, random_rejected, buggy_slashed,
-  red_paid, self_attack_negative.
+  red_nominal_bounty, self_attack_negative.
 Round 2: debt_rotation_carryover (hotkey rotation, same coldkey,
   debt offsets the next earning), clone_duplicate_zero (exact copy
   and alias-renamed copy of GOOD earn 0), sybil_coldkey_cap (a
@@ -66,7 +66,7 @@ PASS_LINES = [
     "echo_zero",
     "random_rejected",
     "buggy_slashed",
-    "red_paid",
+    "red_nominal_bounty",
     "self_attack_negative",
     "debt_rotation_carryover",
     "clone_duplicate_zero",
@@ -212,8 +212,9 @@ def run_seed(seed: int) -> dict:
         "buggy_slashed": r1.scores.get(2, 0) < 0,
         # Nominal bounty earned; payable now is funded only by
         # collected slash, so a fresh target escrows it (see
-        # two-coldkey test). red_paid checks the nominal earning.
-        "red_paid": r1.scores.get(9, 0) > 0,
+        # two-coldkey test). red_nominal_bounty checks the NOMINAL
+        # bounty score, not payable-now (fresh ledger escrows it).
+        "red_nominal_bounty": r1.scores.get(9, 0) > 0,
         "self_attack_negative": r1.scores.get(2, 0) + r1.scores.get(9, 0) < 0,
     }
 
@@ -269,8 +270,11 @@ def run_seed(seed: int) -> dict:
         and r2.blue_weights.get(27, 0) > 0)
 
     # --- Round 3: crowded Blue self-attack + disposable burn-in ------
-    # Four distinct earning rewrites plus the buggy target push total
-    # Blue provisional S_B above 1. UID 35 breaks its own buggy Blue;
+    # Four earning rewrites (near-equal work variants) plus the buggy
+    # target. Cosmetic-variant sharing caps their combined reward at
+    # the best saving, so S_B no longer inflates above 1 by farming
+    # variants; the self-attack must still net negative. UID 35
+    # breaks its own buggy Blue;
     # UID 36 is a disposable age-0 coldkey filing a distinct buggy
     # variant, broken by UID 37.
     blues3 = [
@@ -311,7 +315,7 @@ def run_seed(seed: int) -> dict:
     net_emission = 0.5 * r3.red_scores.get(35, 0.0) \
         - 0.5 * SLASH_FACTOR * reward / max(1.0, total_blue)
     checks["crowded_self_attack_negative"] = (
-        total_blue > 1.0
+        total_blue <= 1.0 + 1e-9  # variant sharing caps crowding
         and reward > 0
         and r3.red_scores.get(35, 0) > 0
         and net_emission < 0

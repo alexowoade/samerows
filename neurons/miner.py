@@ -1,4 +1,4 @@
-"""Blue/Red miner service for SameRows NetUID 746 (Finney testnet).
+"""Blue/Red miner service for SameRows NetUID 746 (Bittensor testnet).
 
 Blue: self-verifying candidate search. Rule transforms propose
 candidates; each is validated in the miner's own sandbox against
@@ -56,7 +56,7 @@ class RedTask(BaseModel):
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "samerows-miner",
-            "chain": "finney_testnet", "network": _cfg["network"],
+            "chain": "bittensor_testnet", "network": _cfg["network"],
             "netuid": _cfg["netuid"], "dry_run": _cfg["dry_run"],
             "llm_miner": llm_enabled()}
 
@@ -349,18 +349,31 @@ class RevealTask(BaseModel):
     uid: int
     round_id: str
     role: str
+    target_canonical_hash: str = ""
 
 
 def _requester_hotkey(request) -> str | None:
     return getattr(getattr(request, "state", None), "hotkey", None)
 
 
+def _commit_key(role: str, uid: int, round_id: str,
+                requester_hotkey: str | None = None,
+                target_canonical_hash: str = "") -> str:
+    # Keyed by requesting validator hotkey and (for Red) target, so
+    # a second validator or a second target in the same round does
+    # not overwrite the first commit and orphan its reveal.
+    return (f"{role}:{round_id}:{uid}:"
+            f"{requester_hotkey or ''}:{target_canonical_hash or ''}")
+
+
 def _store_commit(role: str, uid: int, round_id: str, payload_obj,
-                  requester_hotkey: str | None = None) -> dict:
+                  requester_hotkey: str | None = None,
+                  target_canonical_hash: str = "") -> dict:
     payload = _json.dumps(payload_obj, sort_keys=True)
     salt = _secrets.token_hex(16)
     digest = _commit_hash(uid, salt, payload)
-    _commits[f"{role}:{round_id}:{uid}"] = {
+    _commits[_commit_key(role, uid, round_id, requester_hotkey,
+                         target_canonical_hash)] = {
         "salt": salt, "payload": payload, "digest": digest,
         # Reveal is bound to the hotkey that requested this commit.
         "requester_hotkey": requester_hotkey}
@@ -382,15 +395,38 @@ def red_commit(task: RedCommitTask, request: Request) -> dict:
     rows = result["rows_by_table"] if result else {}
     stored = _store_commit("red", task.uid, task.round_id, {
         "target_canonical_hash": task.target_canonical_hash,
-        "rows_by_table": rows}, _requester_hotkey(request))
+        "rows_by_table": rows}, _requester_hotkey(request),
+        target_canonical_hash=task.target_canonical_hash)
     return {**stored, "found": bool(result),
             "target_canonical_hash": task.target_canonical_hash}
 
 
 @app.post("/reveal")
 def reveal(task: RevealTask, request: Request) -> dict:
-    key = f"{task.role}:{task.round_id}:{task.uid}"
+    key = _commit_key(task.role, task.uid, task.round_id,
+                      _requester_hotkey(request),
+                      task.target_canonical_hash)
     entry = _commits.get(key)
+    if entry is None:
+        # A commit exists for this role/round/uid under a different
+        # requester hotkey: that is a steal attempt, not absence.
+        prefix = f"{task.role}:{task.round_id}:{task.uid}:"
+        others = [v for k, v in _commits.items()
+                  if k.startswith(prefix)]
+        if others and any(
+                v.get("requester_hotkey") is not None
+                and v.get("requester_hotkey")
+                != _requester_hotkey(request) for v in others):
+            return {"revealed": False,
+                    "reason": "reveal_hotkey_mismatch"}
+    if entry is None and task.role == "red" \
+            and not task.target_canonical_hash:
+        # Legacy reveal without target: accept only if unambiguous.
+        matches = [k for k in _commits
+                   if k.startswith(f"red:{task.round_id}:{task.uid}:")]
+        if len(matches) == 1:
+            key = matches[0]
+            entry = _commits.get(key)
     if entry is None:
         return {"revealed": False, "reason": "no_commit_stored"}
     bound = entry.get("requester_hotkey")

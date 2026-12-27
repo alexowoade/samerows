@@ -61,7 +61,9 @@ def test_red_sees_all_blue_targets_and_breaks_buggy_second():
                    age_epochs=12, clean_rounds=8)],
         [MinerInfo(uid=9, endpoint="http://miner", coldkey="ckRed")],
         block_hash="0xabc", hidden_databases=HIDDEN_DATABASES)
-    assert order.count("/red/commit") == 2  # honest first, then buggy
+    # Target order shuffled per Red (decoy fix): buggy may be
+    # offered first and committed immediately.
+    assert order.count("/red/commit") >= 1
     assert receipt["blue_scores"]["2"] < 0
     assert receipt["red_scores"]["9"] > 0
 

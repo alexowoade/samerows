@@ -17,7 +17,8 @@ schema DDL, statistics and SQL leave the customer boundary, never row data.
    visible to copy.
 3. **Blue reveal.** Rewrites are revealed and validated against hidden
    databases generated from a seed derived after the commit deadline, so
-   every honest validator derives the same databases and the same weights.
+   every honest validator with identical local ledger/standing-best/
+   clean-round state derives the same databases and weights.
 4. **Red challenge.** Revealed rewrites are public. Reds commit, then
    reveal, counterexample row sets (max 50 rows). The validator builds
    each database from declared DDL plus Red rows, so counterexamples that
@@ -66,7 +67,8 @@ baseline `B`:
 ## Equivalence, stated honestly
 
 SameRows does not claim formal proof of equivalence for general SQL.
-Equivalence is established by exact typed comparison on hidden adversarial
+Equivalence is established by typed comparison (float cells 1e-9
+relative tolerance for AVG rounding, all else exact) on hidden adversarial
 databases (NULLs, duplicates, empty tables, boundary values, skew), and
 then defended by a paid Red market whose entire income comes from finding
 the case the validator missed. A rewrite that survives earns because
@@ -150,3 +152,25 @@ The recommended 80/20 split remains a pending owner action. Split
 changes are rate-limited to once per 7,200 blocks; the window from
 the mechanism-count change clears around block 8704244. No chain
 change has been made; live split stays 50/50 until Alex runs it.
+
+## Audit hardening (27 Dec 2026)
+
+- Holdback bond release: a clean earning Blue receives back 25% of
+  its pre-round bond per round as payable credit. A never-returned
+  bond is dead money and self-attack recovers 80% of dead value;
+  with release the bond has opportunity value the attacker forfeits.
+- Cosmetic variants: rewrites with near-equal logical work (within
+  2%) split at most the best saving in their band, so +0 / ELSE NULL
+  clones under separate coldkeys cannot multiply Blue reward.
+  Canonical-hash dedup alone did not stop distinct-hash variants.
+- Timeout evasion: recursive CTEs are rejected; a candidate timing
+  out on a counterexample is retried at 4x budget and still timing
+  out is a break. Worker/infrastructure failure is not a break.
+- Decoy absorption: Red target order is shuffled per Red per round
+  (one commit per Red remains; per-target commits are future work).
+- Seed freshness: live rounds require --discover, refuse supplied
+  block hashes, and wait for a seed block at least
+  --seed-block-delay (default 2) blocks after Blue commits close.
+- Summed money columns are DECIMAL, not DOUBLE: float addition is
+  not associative and exact comparison could slash an honest
+  pre-aggregation rewrite for rounding alone.

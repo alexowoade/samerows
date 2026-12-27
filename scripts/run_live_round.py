@@ -127,6 +127,13 @@ def main() -> int:
     parser.add_argument("--ledger", default="validator_ledger.json")
     parser.add_argument("--receipts", default="receipts")
     parser.add_argument("--state", default="validator_state.json")
+    parser.add_argument("--screen-standing-best", action="store_true",
+                        help="screen standing-best candidates with the "
+                             "reference Red engine before ratcheting "
+                             "(~20s per round)")
+    parser.add_argument("--seed-block-delay", type=int, default=2,
+                        help="seed block must be at least this many "
+                             "blocks after Blue commits close")
     parser.add_argument("--rotate", action="store_true",
                         help="run a seeded task-bank task instead of "
                              "the static demo task")
@@ -167,10 +174,49 @@ def main() -> int:
             # agreed finalized block number when given, else the
             # finalized head at that moment.
             if args.block_number is not None:
-                block_hash_provider = (
-                    lambda: reader.block_hash_at(args.block_number))
+                # Agreed block: still record commit-close height so
+                # the loop can refuse a seed block that predates it.
+                def block_hash_provider(_reader=reader,
+                                        _n=args.block_number):
+                    close_block, _ = _reader.current_block()
+                    number, block_hash = _reader.block_hash_at(_n)
+                    return {"block_number": number,
+                            "block_hash": block_hash,
+                            "commit_close_block_number": close_block}
             else:
-                block_hash_provider = reader.current_block
+                def block_hash_provider(_reader=reader,
+                                        _delay=args.seed_block_delay):
+                    # Record finalized height at commit close, then
+                    # wait for a seed block at close+delay so its
+                    # hash did not exist when Blue committed.
+                    import time as _time
+                    close_block, _ = _reader.current_block()
+                    target = close_block + max(0, _delay)
+                    deadline = _time.monotonic() + 300
+                    while True:
+                        number, block_hash = _reader.current_block()
+                        if number >= target:
+                            return {
+                                "block_number": number,
+                                "block_hash": block_hash,
+                                "commit_close_block_number": close_block}
+                        if _time.monotonic() > deadline:
+                            raise SystemExit(
+                                "timed out waiting for seed block "
+                                f"{target} (finalized head {number})")
+                        _time.sleep(6)
+    if not dry_run and not args.discover:
+        raise SystemExit(
+            "refusing live round without --discover: CLI-only miners "
+            "have no metagraph coldkey identity, so coldkey debt cap "
+            "and burn-in are bypassed. Pass --discover (CLI endpoints "
+            "still win; identity is merged from the metagraph).")
+    if not dry_run and args.block_hash:
+        raise SystemExit(
+            "refusing live round with a supplied --block-hash: a hash "
+            "known before Blue commits close makes hidden databases "
+            "pre-fittable. Use --discover so the seed block is read "
+            "after commits close.")
     if not dry_run and not is_real_block_hash(block_hash) \
             and block_hash_provider is None:
         raise SystemExit(
@@ -213,7 +259,9 @@ def main() -> int:
     loop = ValidatorLoop(
         chain=chain, dry_run=dry_run, signer=_resolve_signer(chain),
         ledger_path=args.ledger, receipts_dir=args.receipts,
-        state_path=args.state)
+        state_path=args.state,
+        screen_standing_best=args.screen_standing_best,
+        seed_block_delay=args.seed_block_delay)
     receipt = loop.run_round(
         args.round_id, original_sql, ddl, allowed_tables,
         blue_miners, red_miners, block_hash=block_hash,

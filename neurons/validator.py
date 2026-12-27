@@ -1,4 +1,4 @@
-"""Validator service for SameRows NetUID 746 (Finney testnet, live).
+"""Validator service for SameRows NetUID 746 (Bittensor testnet, live).
 
 Runs samerows.mechanism.score_round over submitted Blue/Red payloads and
 returns receipts, separate Blue/Red scores, debt-adjusted scores, capped
@@ -21,8 +21,16 @@ from samerows.mechanism import BlueSubmission, RedSubmission, score_round
 
 app = FastAPI(title="SameRows validator", version="0.3.0")
 if os.environ.get("SAMEROWS_REQUIRE_AUTH", "").lower() in ("1", "true"):
-    from neurons.auth import add_auth_middleware, sr25519_verifier
-    add_auth_middleware(app, sr25519_verifier)
+    from neurons.auth import (add_auth_middleware,
+                              authorized_hotkeys_from_env,
+                              sr25519_verifier)
+    # Fail closed like the miner: a valid signature from any random
+    # keypair is not authorization to set live weights. With auth
+    # required and no allowlist configured, every non-health request
+    # is rejected until SAMEROWS_VALIDATOR_HOTKEYS is set.
+    add_auth_middleware(
+        app, sr25519_verifier,
+        authorized_hotkeys=authorized_hotkeys_from_env() or set())
 _cfg = env_config()
 chain = ChainAdapter.from_env()
 
@@ -56,7 +64,7 @@ class RoundPayload(BaseModel):
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "service": "samerows-validator",
-            "chain": "finney_testnet", "network": chain.network,
+            "chain": "bittensor_testnet", "network": chain.network,
             "netuid": chain.netuid, "dry_run": _cfg["dry_run"]}
 
 
@@ -102,8 +110,11 @@ class WeightsPayload(BaseModel):
 @app.post("/chain/set-weights")
 def set_weights(payload: WeightsPayload):
     try:
-        dry_run = _cfg["dry_run"] if payload.dry_run is None \
-            else (payload.dry_run or _cfg["dry_run"])
+        # Live only when BOTH gates explicitly open: payload
+        # dry_run=false AND SAMEROWS_DRY_RUN=false in env. Omitting
+        # the field can never go live on env alone.
+        dry_run = not (payload.dry_run is False
+                       and not _cfg["dry_run"])
         outcome = chain.set_weights(
             {int(k): v for k, v in payload.weights.items()},
             mechid=payload.mechid, dry_run=dry_run)

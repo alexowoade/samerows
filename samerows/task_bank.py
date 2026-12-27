@@ -47,7 +47,7 @@ _TEMPLATES = [
             "CREATE TABLE shoppers (shopper_id INTEGER PRIMARY KEY, "
             "home_region VARCHAR NOT NULL)",
             "CREATE TABLE purchases (purchase_id INTEGER PRIMARY KEY, "
-            "shopper_id INTEGER NOT NULL, gross_amount DOUBLE NOT NULL, "
+            "shopper_id INTEGER NOT NULL, gross_amount DECIMAL(18,2) NOT NULL, "
             "fulfilment_state VARCHAR NOT NULL)",
         ],
         "original_sql": """
@@ -95,7 +95,7 @@ FROM shoppers s
             "CREATE TABLE tenants (tenant_id INTEGER PRIMARY KEY, "
             "plan_tier VARCHAR NOT NULL)",
             "CREATE TABLE tenant_invoices (invoice_id INTEGER PRIMARY KEY, "
-            "tenant_id INTEGER NOT NULL, billed_amount DOUBLE NOT NULL, "
+            "tenant_id INTEGER NOT NULL, billed_amount DECIMAL(18,2) NOT NULL, "
             "invoice_state VARCHAR NOT NULL)",
         ],
         "original_sql": """
@@ -150,7 +150,7 @@ FROM tenants t
             "CREATE TABLE depots (depot_id INTEGER PRIMARY KEY, "
             "country_code VARCHAR NOT NULL)",
             "CREATE TABLE stock_movements (movement_id INTEGER PRIMARY KEY, "
-            "depot_id INTEGER NOT NULL, units DOUBLE NOT NULL, "
+            "depot_id INTEGER NOT NULL, units DECIMAL(18,2) NOT NULL, "
             "movement_state VARCHAR NOT NULL)",
         ],
         "original_sql": """

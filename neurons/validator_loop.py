@@ -1,4 +1,4 @@
-"""Active validator orchestrator for SameRows NetUID 746.
+"""Active validator orchestrator for SameRows NetUID 746 (Bittensor testnet).
 
 One round, end to end:
   publish task -> Blue commits (hash only) -> hidden-database seed
@@ -11,7 +11,7 @@ One round, end to end:
   JSON round receipt, signed when a hotkey signer is configured.
 
 Miner discovery and block-hash reads are injectable: production uses
-LiveChainReader against Finney testnet; tests use fakes. Weight
+LiveChainReader against Bittensor testnet; tests use fakes. Weight
 submission goes through ChainAdapter and is dry-run unless the
 operator explicitly disables it. Requests carry btauth/1 headers
 when a signer is configured.
@@ -21,6 +21,8 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
+import random
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,6 +36,7 @@ from samerows.generator import generate_databases
 from samerows.ledger import RewardDebtLedger
 from samerows.mechanism import (BlueSubmission, RedSubmission,
                                 config_hash, mechanism_config, score_round)
+from samerows.red_engine import find_counterexample
 from samerows.round_state import RoundStateMachine
 from samerows.sandbox import (canonical_hash, duckdb_pin_error,
                               duckdb_version, pinned_duckdb_version)
@@ -76,7 +79,7 @@ def derive_seed(block_hash: str, round_id: str) -> int:
 
 
 class LiveChainReader:
-    """Read-only Finney testnet metagraph/block access via bittensor.
+    """Read-only Bittensor testnet metagraph/block access via bittensor.
 
     Best-effort against the installed SDK surface; raises RuntimeError
     with the underlying cause when the chain package or network is
@@ -147,6 +150,14 @@ class ValidatorLoop:
     state_path: str | Path | None = None
     http_client: httpx.Client | None = None
     timeout_s: float = 30.0
+    # Screen standing-best candidates with the reference Red engine
+    # before ratcheting (opt-in: a full hunt costs ~20s per round).
+    screen_standing_best: bool = False
+    # Seed block must be at least this many blocks after the block
+    # height recorded when Blue commits closed, when both heights
+    # are known. Finality lags production, so the finalized head at
+    # commit close may already have been visible to miners.
+    seed_block_delay: int = 2
 
     def __post_init__(self):
         # A signer injected on the chain adapter also signs miner
@@ -228,12 +239,29 @@ class ValidatorLoop:
         # Seed only now exists: provider invoked strictly AFTER
         # BLUE_COMMIT closes, before BLUE_REVEAL.
         block_number = None
+        commit_close_block_number = None
         if block_hash_provider is not None:
             provided = block_hash_provider()
-            if isinstance(provided, tuple):
+            if isinstance(provided, dict):
+                block_number = provided.get("block_number")
+                block_hash = provided.get("block_hash", block_hash)
+                commit_close_block_number = provided.get(
+                    "commit_close_block_number")
+            elif isinstance(provided, tuple):
                 block_number, block_hash = provided
             else:
                 block_hash = provided
+        if block_number is not None \
+                and commit_close_block_number is not None \
+                and int(block_number) < int(commit_close_block_number) \
+                + self.seed_block_delay:
+            msg = (f"seed block {block_number} is not at least "
+                   f"{self.seed_block_delay} blocks after commit "
+                   f"close block {commit_close_block_number}; its "
+                   "hash may have been visible before commits closed")
+            if not self.dry_run:
+                raise ValueError("live round refused: " + msg)
+            errors.append({"role": "seed_freshness", "error": msg})
         if not block_hash:
             raise ValueError("block_hash or block_hash_provider required")
         if not self.dry_run and not is_real_block_hash(block_hash):
@@ -296,12 +324,20 @@ class ValidatorLoop:
         # so an honest first Blue never hides a buggy later Blue.
         machine.advance()  # RED_COMMIT
         red_by_uid = {m.uid: m for m in red_miners}
+        red_target_by_uid: dict[int, str] = {}
         targets = [(canonical_hash(b.sql), b) for b in blues]
         for miner in red_miners:
             if not targets:
                 break
             committed = False
-            for target_hash, target in targets:
+            # Shuffle target order per Red (deterministic per round):
+            # one commit per Red means a bondless decoy placed first
+            # otherwise absorbs every Red while a later buggy Blue
+            # goes unchallenged.
+            ordered_targets = list(targets)
+            random.Random(f"{round_id}:{miner.uid}").shuffle(
+                ordered_targets)
+            for target_hash, target in ordered_targets:
                 try:
                     resp = self._post(miner, "/red/commit", {
                         "uid": miner.uid, "round_id": round_id,
@@ -312,6 +348,7 @@ class ValidatorLoop:
                     if not resp.get("found"):
                         continue
                     machine.commit("red", miner.uid, resp["commit_hash"])
+                    red_target_by_uid[miner.uid] = target_hash
                     committed = True
                     break
                 except Exception as exc:
@@ -329,7 +366,9 @@ class ValidatorLoop:
                 continue
             try:
                 resp = self._post(miner, "/reveal", {
-                    "uid": miner.uid, "round_id": round_id, "role": "red"})
+                    "uid": miner.uid, "round_id": round_id, "role": "red",
+                    "target_canonical_hash":
+                        red_target_by_uid.get(miner.uid, "")})
                 if not resp.get("revealed") or not machine.reveal(
                         "red", miner.uid, resp["salt"], resp["payload"]):
                     errors.append({"role": "red_reveal", "uid": miner.uid,
@@ -369,6 +408,8 @@ class ValidatorLoop:
             original_sql, ddl, databases, blues, reds, allowed_tables,
             standing_best=self.standing_best_by_task.get(task_id),
             task_id=task_id, ledger=self.ledger,
+            standing_screener=(find_counterexample
+                               if self.screen_standing_best else None),
             non_reveal_penalties=penalties,
             non_reveal_penalty_coldkeys=penalty_coldkeys)
         if result.new_standing_best is not None:
@@ -397,6 +438,10 @@ class ValidatorLoop:
             "network": self.chain.network,
             "block_hash": block_hash,
             "block_number": block_number,
+            "commit_close_block_number": commit_close_block_number,
+            "seed_block_delay": self.seed_block_delay,
+            "git_sha": os.environ.get("SAMEROWS_GIT_SHA", "").strip()
+            or None,
             "seed_source": seed_source,
             "seed": seed,
             "task_id": task_id,

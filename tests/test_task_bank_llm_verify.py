@@ -360,9 +360,16 @@ def test_verify_signature_sr25519_or_skipped(generated_receipts,
 
 def test_reexecution_demo_and_not_reexecutable(generated_receipts):
     first, _ = generated_receipts
+    # Embedded seed+DDL+submissions now re-execute without --task.
     report, code = verify_round_receipt(first, reexecute=True)
+    assert code == 0, report
+    assert _statuses(report)["reexecution"] == "pass"
+    # Stripped receipt is honestly not_reexecutable.
+    stripped = {k: v for k, v in first.items()
+                if k not in ("blue_submissions", "ddl", "seed",
+                             "original_sql")}
+    report, code = verify_round_receipt(stripped, reexecute=True)
     assert code == 2 and report["verdict"] == "insufficient_data"
-    assert _statuses(report)["reexecution"] == "not_reexecutable"
 
     report, code = verify_round_receipt(
         first, reexecute=True, task_name="demo",
@@ -400,9 +407,9 @@ def test_verify_receipt_cli_exit_codes(generated_receipts, tmp_path,
     assert cli.main([str(tampered_path)]) == 1
     capsys.readouterr()
 
-    assert cli.main([str(first_path), "--reexecute"]) == 2
+    assert cli.main([str(first_path), "--reexecute"]) == 0
     report = json.loads(capsys.readouterr().out)
-    assert _statuses(report)["reexecution"] == "not_reexecutable"
+    assert _statuses(report)["reexecution"] == "pass"
 
     assert cli.main([str(tmp_path / "missing.json")]) == 2
     capsys.readouterr()

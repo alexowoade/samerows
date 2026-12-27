@@ -4,7 +4,7 @@ Verified surface:
 - btcli 11.3.15; testnet reachable, block 8693830 at verification time
 - bt.set_weights(netuid, {uid: weight}, wallet=name, hotkey=name,
   network="test") per installed package docstring
-- SameRows live on Finney testnet NetUID 746 (registered block
+- SameRows live on Bittensor testnet NetUID 746 (registered block
   8696671, activated, mechanism_count=2, identity on chain)
 
 Safety: dry-run by default. Live weight setting requires netuid set,

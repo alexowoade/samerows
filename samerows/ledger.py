@@ -107,11 +107,39 @@ class RewardDebtLedger:
     def holdback_balance(self, key) -> float:
         return self.holdback.get(key, 0.0)
 
+    def release_holdback(self, key, amount: float) -> float:
+        """Return up to amount of bond to its owner; returns released.
+
+        Without a release path the bond is dead money to an honest
+        Blue, so breaking your own rewrite from a second coldkey
+        recovers 80% of value you would otherwise never see again.
+        score_round releases a fraction of the pre-round bond on
+        each clean earning round, so the bond has real opportunity
+        value and self-attack forfeits it.
+        """
+        released = min(self.holdback.get(key, 0.0), max(0.0, amount))
+        if released > 0:
+            remaining = self.holdback[key] - released
+            if remaining > 0:
+                self.holdback[key] = remaining
+            else:
+                self.holdback.pop(key, None)
+            self.audit.append({"seq": len(self.audit) + 1,
+                               "key": str(key), "score": 0.0,
+                               "adjusted": 0.0,
+                               "debt_after": self.debt.get(key, 0.0),
+                               "holdback_after":
+                                   self.holdback.get(key, 0.0),
+                               "event": "release_holdback",
+                               "amount": released})
+        return released
+
     def escrow_bounty(self, red_key, red_uid: int, target_key,
-                      amount: float) -> None:
+                      amount: float, red_coldkey: str = "") -> None:
         if amount > 0:
             self.pending_bounties.append({
                 "red_key": str(red_key), "red_uid": int(red_uid),
+                "red_coldkey": str(red_coldkey or ""),
                 "target_key": str(target_key), "amount": float(amount)})
 
     def release_bounties(self, target_key, slash_repaid: float,
@@ -133,6 +161,7 @@ class RewardDebtLedger:
             budget -= pay
             released.append({"red_key": entry["red_key"],
                              "red_uid": entry["red_uid"],
+                             "red_coldkey": entry.get("red_coldkey", ""),
                              "amount": pay})
             if entry["amount"] - pay > 1e-12:
                 still_pending.append({**entry,

@@ -1,4 +1,9 @@
-"""Demo task: correlated subquery that a pre-aggregation rewrite beats,
+"""Demo task (amount is DECIMAL, not DOUBLE: float addition is not
+associative, so a pre-aggregation rewrite could differ from the
+original by rounding alone and an honest Blue would be slashed for
+arithmetic, not logic. DECIMAL sums are exact and order-free.)
+
+Demo task: correlated subquery that a pre-aggregation rewrite beats,
 and an inner-join rewrite that looks right until a customer has no orders."""
 from __future__ import annotations
 
@@ -7,7 +12,7 @@ ALLOWED_TABLES = {"customers", "orders"}
 DDL = [
     "CREATE TABLE customers (id INTEGER PRIMARY KEY, region VARCHAR NOT NULL)",
     "CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, "
-    "amount DOUBLE NOT NULL, status VARCHAR NOT NULL)",
+    "amount DECIMAL(18,2) NOT NULL, status VARCHAR NOT NULL)",
 ]
 
 # Hidden validator database: every customer has orders, so the buggy

@@ -1,13 +1,18 @@
-"""Assay adapter wired to the real SameRows mechanism settlement.
+"""Assay adapter for the abstract SameRows settlement model.
 
 Assay's abstraction carries no SQL: a response is a digest plus an
 evaluate() quality. SQL validity, schema equality and counterexample
 checking live in samerows.sandbox/mechanism.score_round and are proven
 by pytest and the 20-seed simulation. What Assay attacks is the
 settlement layer, so this adapter feeds evaluate() quality in as
-provisional saving to samerows.mechanism.settle_provisional, the same
-floor / dedup / coldkey-cap / capped-weight logic score_round applies.
-No toy reimplementation: change the mechanism and Assay sees it.
+provisional saving to samerows.mechanism.settle_provisional, an
+abstract settlement model sharing the floor / dedup / coldkey-cap /
+capped-weight rules. It is NOT the full score_round path: digest
+history replay rejection lives only in settle_provisional, and the
+adapter adds its own QUALITY_FLOOR=0.25 gate (mechanism floor is
+0.05; without the adapter gate, Assay noise_flood at quality 0.073
+went through). Report results as 7/7 on this abstract model with
+the adapter gate, never as proof of the SQL scoring path.
 Run: assay run scripts/assay_adapter.py
 """
 from __future__ import annotations
