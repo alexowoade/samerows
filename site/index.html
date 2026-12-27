@@ -259,6 +259,45 @@
   now; the bounty is funded only by slash actually collected.</p>
 </section>
 
+<section id="round-log">
+  <h2>Round log live011 / live013, captured 27 Dec 2026</h2>
+  <p class="lede">Public replay of the latest chain rounds. Full log:
+  <span class="mono">docs/ROUND_LOG.md</span>; verify in one command:
+  <span class="mono">python scripts/verify_live_testnet.py --require-applied --require-axons</span>.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Round</th><th>What happened</th><th>Weights</th><th>Extrinsics mechid 0 / 1</th></tr>
+    <tr><td class="mono">live011</td>
+        <td>Clean Blue earns. Score 0.057069, adjusted 0.029303, holdback funded 0.030839. Revealed mechid 0 UID 1 weight read back 0.029298.</td>
+        <td class="mono">mechid 0 {1: 0.029303, 0: 0.970697} · mechid 1 burn</td>
+        <td class="mono">8753074-0007 / 8753077-0006</td></tr>
+    <tr><td class="mono">live012 · FAILED</td>
+        <td>Public Red returned HTTP 500 (substrate-interface missing on EC2). Kept in the log, fixed, miners restarted only.</td>
+        <td class="mono">burn-only</td>
+        <td class="mono">8753481-0006 / 8753484-0007</td></tr>
+    <tr><td class="mono">live013 · STAGED</td>
+        <td>Public Red miner on EC2 broke the staged buggy Blue. Slash collected 0.025, bounty payable 0.02.</td>
+        <td class="mono">mechid 0 burn · mechid 1 {2: 0.02, 0: 0.98}</td>
+        <td class="mono">8753651-0006 / 8753654-0006</td></tr>
+  </table></div>
+  <p class="small">Rounds were staged and operator-run; no independent miner yet.
+  Swap invitations sent 27 Dec 2026; trial protocol with wallet-free rehearsal:
+  <span class="mono">docs/INDEPENDENT_MINER_TRIAL.md</span> +
+  <span class="mono">scripts/rehearse_miner.py</span>.</p>
+  <h3>Submission checklist and status, 27 Dec 2026</h3>
+  <div class="tablewrap"><table>
+    <tr><th>Deliverable</th><th>Evidence / honest status</th></tr>
+    <tr><td>Live testnet subnet</td><td>NetUID 746, dual mechids, commit-reveal on</td></tr>
+    <tr><td>Working prototype</td><td>Realtime test above (live mechanism, dry-run weights)</td></tr>
+    <tr><td>Public miners</td><td>Blue 13.60.95.31:8091, Red 13.60.95.31:8092, ServeAxon 8753335-0009 / 8753339-0007</td></tr>
+    <tr><td>Validator</td><td>Operator-run rounds; continuous unattended rounds not running yet</td></tr>
+    <tr><td>Customers / billing</td><td>None / off; no revenue claimed</td></tr>
+    <tr><td>Anti-gaming (computed live, DuckDB 2.0.1)</td>
+        <td>Echo, exact clone, alias clone, second hotkey on same coldkey: all exactly 0.
+        Cosmetic pair combined = solo 0.401534. Self-attack combined -0.040153.
+        Reproduce: <span class="mono">scripts/anti_gaming_report.py</span></td></tr>
+  </table></div>
+</section>
+
 <section id="red-break">
   <h2>The 1-row Red break, step by step</h2>
   <p class="lede">The buggy rewrite looks right and passes databases where

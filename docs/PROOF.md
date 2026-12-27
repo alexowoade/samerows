@@ -277,7 +277,7 @@ number sets are never mixed, and receipts record version and pin.
 - pytest: 198 passed + 2 skipped (DuckDB 2.0.1, clean single run).
 - Simulation: 20/20 fixed seeds, config_hash 07cd24015e3fc61a894258af862880e38575e1469c50203a737b4313550890c9 (docs/SIMULATION_PROOF.md).
 - Benchmark hero unchanged: 26735 -> 16000 (40.2%), miner source labelled; handwritten tasks labelled.
-- Full receipts published for live001-live008. live011 clean round 27 Dec 2026: mechid 0 extrinsic 8753074-0007, mechid 1 extrinsic 8753077-0006, timelocked reveal round 35192961, summary docs/LIVE_ROUND_011.json. One-command check: scripts/verify_live_testnet.py --offline / --require-applied. Public miners deployed on EC2 27 Dec 2026: Blue 13.60.95.31:8091 and Red 13.60.95.31:8092, /health ok on both, validator auth on, no wallet keys on EC2. ServeAxon published from operator PC: Blue extrinsic 8753335-0009, Red extrinsic 8753339-0007. Revealed mechid 0 weights read back: UID 1 0.029298061114155793, UID 0 0.9707019388858442; mechid 1 burn-only {0: 1.0}. Swap drafts docs/SWAP_TEST.md not sent.
+- Full receipts published for live001-live008. live011 clean round 27 Dec 2026: mechid 0 extrinsic 8753074-0007, mechid 1 extrinsic 8753077-0006, timelocked reveal round 35192961, summary docs/LIVE_ROUND_011.json. One-command check: scripts/verify_live_testnet.py --offline / --require-applied. Public miners deployed on EC2 27 Dec 2026: Blue 13.60.95.31:8091 and Red 13.60.95.31:8092, /health ok on both, validator auth on, no wallet keys on EC2. ServeAxon published from operator PC: Blue extrinsic 8753335-0009, Red extrinsic 8753339-0007. Revealed mechid 0 weights read back: UID 1 0.029298061114155793, UID 0 0.9707019388858442; mechid 1 burn-only {0: 1.0}. Swap invitations docs/SWAP_TEST.md sent 27 Dec 2026, awaiting replies.
 
 - live012 honest failure 27 Dec 2026: first round against the
   public EC2 Red miner failed. POST /red/commit returned HTTP 500
@@ -305,3 +305,20 @@ number sets are never mixed, and receipts record version and pin.
   scripts/verify_live_testnet.py --offline (latest captured
   live013, live011 revealed proof retained) and
   --require-applied --require-axons live read-only.
+
+## Rival lessons top 5 (27 Dec 2026)
+
+- Independent miner trial protocol: docs/INDEPENDENT_MINER_TRIAL.md
+  plus wallet-free rehearsal scripts/rehearse_miner.py (pass,
+  DuckDB 2.0.1: Blue 0.401534, buggy Blue -0.200767, Red nominal
+  bounty 0.160613, echo 0). Rehearsal is setup proof only, not
+  independent participation; no independent miner yet.
+- Submission checklist table and dated status/limitations table in
+  README (checked 27 Dec 2026).
+- Public round log docs/ROUND_LOG.md replaying live011/live013
+  (live012 failure kept), linked from the site.
+- Quantified anti-gaming table in README, computed live by
+  scripts/anti_gaming_report.py (DuckDB 2.0.1, status pass):
+  echo/clone/alias-clone/sybil-second-hotkey all exactly 0,
+  cosmetic pair combined == solo 0.401534, self-attack combined
+  -0.040153, fresh-Blue bounty payable now 0.

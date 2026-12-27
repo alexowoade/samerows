@@ -81,7 +81,8 @@ def test_swap_drafts_cover_both_rivals():
     text = (ROOT / "docs/SWAP_TEST.md").read_text()
     assert "ClearNet (NetUID 776)" in text
     assert "AXIOM (NetUID 760)" in text
-    assert "not sent" in text
+    assert "sent 27 Dec 2026" in text
+    assert "INDEPENDENT_MINER_TRIAL.md" in text
 
 
 def test_site_wording_realtime_mechanism_captured_chain():

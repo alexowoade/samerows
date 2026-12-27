@@ -32,6 +32,50 @@ run separately from the operator PC. Verify in one command:
 `python scripts/verify_live_testnet.py --offline` (receipts) or
 `--require-applied` (live read-only chain check).
 
+## Submission checklist (Track 1, checked 27 Dec 2026)
+
+| Required deliverable | Evidence |
+|---|---|
+| Project overview + track | This README; Track 1 Build a Subnet |
+| Open-source repo + setup | https://github.com/alexowoade/samerows, run commands below |
+| Working prototype | Realtime judge test https://samerows.pages.dev (dry-run weights, labelled) |
+| Live testnet subnet + NetUID | NetUID 746, dual mechids, commit-reveal on |
+| Chain weights | live011 extrinsics 8753074-0007 / 8753077-0006; live013 8753651-0006 / 8753654-0006; log in docs/ROUND_LOG.md |
+| Public miners + ServeAxon | Blue 13.60.95.31:8091, Red 13.60.95.31:8092; ServeAxon 8753335-0009 / 8753339-0007 |
+| One-command verification | `python scripts/verify_live_testnet.py --require-applied --require-axons` |
+| Demo video | https://youtu.be/3XEG3J5kckY (Checkpoint 2; final video still to record) |
+| Pitch / GTM | docs/GTM_AND_MAINNET.md |
+| Independent miner | Not yet: swap invitations sent 27 Dec 2026, protocol in docs/INDEPENDENT_MINER_TRIAL.md |
+
+## Status and limitations (27 Dec 2026)
+
+| Item | Status |
+|---|---|
+| Miners | Operator-run only (UID 1 Blue, UID 2 Red, separate coldkeys); no independent miner yet |
+| Validator | Operator-run rounds from PC; continuous unattended rounds not running |
+| Public endpoints | Miners + judge API on EC2 since 27 Dec 2026, validator auth on, no wallet keys on EC2 |
+| Customers / billing | None / off. No revenue, no pilots claimed |
+| Bond | Holdback is a ledger entry; no bonded tokens moved; escrow contract compiled, undeployed |
+| Equivalence | Adversarially tested + Red-defended, not a formal proof |
+| Judge test | Live mechanism, dry-run weights, no chain write per click |
+| Postgres parity | Script exists, not measured against a real database yet |
+
+## Anti-gaming, quantified (computed live, DuckDB 2.0.1)
+
+Reproduce: `PYTHONPATH=. python scripts/anti_gaming_report.py`
+(solo GOOD score 0.401534 on the demo task; numbers differ under
+DuckDB 1.4.1 and the script labels its version).
+
+| Attack | Score | Rule |
+|---|---|---|
+| Echo original query | 0.000000 | No saving, no pay |
+| Exact clone, second hotkey | 0.000000 | Canonical-hash dedup |
+| Alias-renamed clone | 0.000000 | Canonical hash ignores aliases |
+| Cosmetic pair (GOOD + ELSE NULL variant) | 0.401534 combined | Sharing cap: combined == solo, farm gain 0 |
+| Second hotkey, same coldkey | 0.000000 | One earner per coldkey |
+| Self-attack (buggy Blue + own Red) | -0.040153 combined | Slash 0.5S > bounty 0.4S |
+| Fresh Blue broken by second coldkey | 0.000000 payable now | Bounty only from slash collected; rest escrowed |
+
 ## What is proven today (updated 27 Dec 2026)
 
 - Allowlist SQL validation: only validator-owned tables and approved
@@ -249,7 +293,7 @@ as a CI gate, not part of the subnet.
   scripts/verify_live_testnet.py --require-applied
   --require-axons. Detail: docs/PUBLIC_MINERS.md.
 - Swap test drafts for ClearNet (776) and AXIOM (760):
-  docs/SWAP_TEST.md, not sent.
+  docs/SWAP_TEST.md, sent 27 Dec 2026, awaiting replies.
 
 - live012 honest failure (27 Dec 2026): public Red returned HTTP
   500 on /red/commit because substrate-interface was missing on

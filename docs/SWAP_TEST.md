@@ -1,9 +1,10 @@
-# Swap test / audit messages (drafts, not sent)
+# Swap test / audit messages (sent 27 Dec 2026)
 
 Independent testing is not a judging requirement. It strengthens
 technical execution and scalability proof: setup works outside the
-operator PC and a third party can earn weight. Send only on the
-operator's word. Rules for any swap: testnet only, no keys or
+operator PC and a third party can earn weight. Sent 27 Dec 2026 on Telegram to the ClearNet and AXIOM
+operators; awaiting replies. Trial protocol:
+docs/INDEPENDENT_MINER_TRIAL.md. Rules for any swap: testnet only, no keys or
 mnemonics shared, inspect the other repo before running its code,
 run miners in a throwaway wallet, publish honest notes either way.
 
