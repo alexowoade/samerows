@@ -1,10 +1,23 @@
 # Public persistent miners (NetUID 746)
 
-Goal: UID 1 (Blue) and UID 2 (Red) reachable by any validator at
-fresh ServeAxon endpoints, instead of only from the operator PC.
-This is a deployment plan, not a claim: until the units below run
-on the EC2 host and `verify_live_testnet.py --require-axons`
-passes, the miners are operator-PC only.
+Status 27 Dec 2026: DEPLOYED. UID 1 (Blue) and UID 2 (Red) run
+on the EC2 host as systemd services and are reachable by any
+validator at fresh ServeAxon endpoints:
+
+- Blue: http://13.60.95.31:8091/health ok, ServeAxon extrinsic
+  8753335-0009
+- Red: http://13.60.95.31:8092/health ok, ServeAxon extrinsic
+  8753339-0007
+- No wallet keys on EC2; ServeAxon was signed from the operator
+  PC (safer variant below). Validator auth on, DuckDB 2.0.1 pin.
+- Revealed mechid 0 weights read back from chain after live011:
+  UID 1 0.029298, UID 0 0.970702.
+- Check anytime: `python scripts/verify_live_testnet.py
+  --require-applied --require-axons` (read-only, no wallet).
+
+The design notes below remain the operating record. Continuous
+unattended validator rounds are still not running; the miners
+being public does not claim otherwise.
 
 ## Design and safety
 

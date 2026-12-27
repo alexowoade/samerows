@@ -98,6 +98,59 @@ def _as_bool(value):
     return str(value).strip().lower() in ("true", "1", "yes")
 
 
+def _parse_axon_endpoint(value):
+    """Return 'ip:port' for advertised axons, else None.
+
+    SDK shapes seen in the wild:
+    - Metagraph.neurons[i].axon == '13.60.95.31:8091' or None
+      (current bittensor SDK; there is no Metagraph.axons)
+    - Metagraph.axons[i] object/dict with .ip/.port (older SDK)
+    - plain 'ip:port' / 'http://ip:port' strings
+    """
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        ip = value.get("ip") or value.get("host") or ""
+        port = _as_int(value.get("port")) or 0
+    elif isinstance(value, str):
+        text = value.strip().rstrip("/")
+        for prefix in ("http://", "https://"):
+            if text.startswith(prefix):
+                text = text[len(prefix):]
+        text = text.split("/")[0]
+        if text.startswith("[") and "]:" in text:
+            ip, _, port_text = text[1:].partition("]:")
+        elif ":" in text:
+            ip, _, port_text = text.rpartition(":")
+        else:
+            return None
+        port = _as_int(port_text) or 0
+    else:
+        ip = str(getattr(value, "ip", "") or "")
+        port = _as_int(getattr(value, "port", 0)) or 0
+        if not ip:
+            # Object whose str() is the endpoint, e.g. AxonInfo.
+            return _parse_axon_endpoint(str(value)) if ":" in str(value) else None
+    ip = str(ip).strip()
+    if not ip or ip in ("0.0.0.0", "::", "[::]") or port <= 0:
+        return None
+    return f"{ip}:{port}"
+
+
+def axon_endpoint(meta, uid):
+    """Advertised endpoint for uid from either SDK metagraph shape."""
+    neurons = list(getattr(meta, "neurons", []) or [])
+    for neuron in neurons:
+        if _as_int(getattr(neuron, "uid", None)) == uid:
+            return _parse_axon_endpoint(getattr(neuron, "axon", None))
+    if uid < len(neurons):
+        return _parse_axon_endpoint(getattr(neurons[uid], "axon", None))
+    axons = list(getattr(meta, "axons", []) or [])
+    if uid < len(axons):
+        return _parse_axon_endpoint(axons[uid])
+    return None
+
+
 def verify_live(require_axons: bool = False,
                 require_applied: bool = False) -> dict:
     report = verify_offline()
@@ -118,17 +171,12 @@ def verify_live(require_axons: bool = False,
         report["block"] = read_current_block(sub)
         meta = read_metagraph(sub, EXPECTED["netuid"])
         hotkeys = [str(h) for h in (getattr(meta, "hotkeys", []) or [])]
-        axons = list(getattr(meta, "axons", []) or [])
         for uid, expected in EXPECTED["hotkeys"].items():
             got = hotkeys[uid] if uid < len(hotkeys) else None
             _check(checks, f"uid{uid}_hotkey", got == expected, got)
-            axon = axons[uid] if uid < len(axons) else None
-            ip = str(getattr(axon, "ip", "") or "")
-            port = _as_int(getattr(axon, "port", 0)) or 0
-            advertised = bool(ip and ip not in ("0.0.0.0", "::")
-                              and port > 0)
-            _check(checks, f"uid{uid}_axon_advertised", advertised,
-                   f"{ip}:{port}" if ip else "none",
+            endpoint = axon_endpoint(meta, uid)
+            _check(checks, f"uid{uid}_axon_advertised",
+                   endpoint is not None, endpoint or "none",
                    required=require_axons and uid in (1, 2))
         identity = read_optional(sub, "subnet_identity",
                                  EXPECTED["netuid"])

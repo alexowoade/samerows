@@ -130,8 +130,11 @@ plus SAMEROWS_DRY_RUN=false). Miner auth is opt-in per process:
 requires btauth/1 sr25519-signed headers on every non-health route
 (401 otherwise; `/health` stays open), so the validator signer must
 resolve for rounds against such a miner. Same flag guards
-`neurons.validator:app`. Still honest limits: continuous
-unattended rounds against public miner endpoints are not running yet,
+`neurons.validator:app`. Public miners are deployed on EC2 (Blue 13.60.95.31:8091, Red
+13.60.95.31:8092, /health ok 27 Dec 2026) with fresh ServeAxon
+announcements (Blue extrinsic 8753335-0009, Red 8753339-0007).
+Still honest limits: continuous unattended validator rounds are
+not running yet,
 and the Subtensor EVM escrow contract is compiled clean with
 solc 0.8.24 but undeployed (precompile ABIs to confirm via
 `btcli evm abi`).
@@ -235,10 +238,15 @@ as a CI gate, not part of the subnet.
   35192961, receipt
   b3d818d5d5bf3da183861e5116311122340ed740d31570c58147aa9bdb1ae932.
   Summary: docs/LIVE_ROUND_011.json.
-- Public persistent miners: deployment package in
-  deploy/public-miners/ plus docs/PUBLIC_MINERS.md (systemd
-  units, validator auth, DuckDB pin, hotkey-only risk, ServeAxon
-  ip:port). Not deployed yet; miners remain operator-PC until
-  verify --require-axons passes.
+- Public persistent miners DEPLOYED on EC2 27 Dec 2026: Blue
+  http://13.60.95.31:8091/health and Red
+  http://13.60.95.31:8092/health both ok (systemd units in
+  deploy/public-miners/, validator auth, DuckDB 2.0.1 pin, no
+  wallet keys on EC2). ServeAxon published from the operator PC:
+  Blue extrinsic 8753335-0009, Red extrinsic 8753339-0007.
+  Revealed mechid 0 weights read back from chain: UID 1
+  0.029298, UID 0 0.970702. Verify:
+  scripts/verify_live_testnet.py --require-applied
+  --require-axons. Detail: docs/PUBLIC_MINERS.md.
 - Swap test drafts for ClearNet (776) and AXIOM (760):
   docs/SWAP_TEST.md, not sent.

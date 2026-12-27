@@ -63,7 +63,8 @@ def test_public_miner_units_require_auth_and_pin():
 def test_public_miners_doc_states_hotkey_risk():
     text = (ROOT / "docs/PUBLIC_MINERS.md").read_text()
     assert "Never copy a coldkey private key" in text
-    assert "not a claim" in text
+    assert "DEPLOYED" in text
+    assert "8753335-0009" in text and "8753339-0007" in text
 
 
 def test_swap_drafts_cover_both_rivals():
@@ -78,3 +79,27 @@ def test_site_wording_realtime_mechanism_captured_chain():
     assert "live mechanism, captured chain proof below" in html
     assert "8753074-0007" in html and "8753077-0006" in html
     assert "chain weights live on NetUID 746" not in html
+
+
+def test_axon_endpoint_reads_neurons_string_shape():
+    class Neuron:
+        def __init__(self, uid, axon):
+            self.uid, self.axon = uid, axon
+    class Meta:  # current SDK: neurons list, no .axons attribute
+        neurons = [Neuron(0, None), Neuron(1, "13.60.95.31:8091"),
+                   Neuron(2, "13.60.95.31:8092")]
+    assert verify.axon_endpoint(Meta(), 0) is None
+    assert verify.axon_endpoint(Meta(), 1) == "13.60.95.31:8091"
+    assert verify.axon_endpoint(Meta(), 2) == "13.60.95.31:8092"
+
+
+def test_axon_endpoint_reads_legacy_axons_shape():
+    class Axon:
+        def __init__(self, ip, port):
+            self.ip, self.port = ip, port
+    class Meta:
+        axons = [Axon("0.0.0.0", 0), Axon("13.60.95.31", 8091),
+                 {"ip": "13.60.95.31", "port": 8092}]
+    assert verify.axon_endpoint(Meta(), 0) is None
+    assert verify.axon_endpoint(Meta(), 1) == "13.60.95.31:8091"
+    assert verify.axon_endpoint(Meta(), 2) == "13.60.95.31:8092"
