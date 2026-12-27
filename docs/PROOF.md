@@ -277,4 +277,4 @@ number sets are never mixed, and receipts record version and pin.
 - pytest: 198 passed + 2 skipped (DuckDB 2.0.1, clean single run).
 - Simulation: 20/20 fixed seeds, config_hash 07cd24015e3fc61a894258af862880e38575e1469c50203a737b4313550890c9 (docs/SIMULATION_PROOF.md).
 - Benchmark hero unchanged: 26735 -> 16000 (40.2%), miner source labelled; handwritten tasks labelled.
-- Full receipts published for live001-live005; live006-live008 summary-only until operator publishes full receipts. No new chain round in this fix batch.
+- Full receipts published for live001-live008. live011 clean round 27 Dec 2026: mechid 0 extrinsic 8753074-0007, mechid 1 extrinsic 8753077-0006, timelocked reveal round 35192961, summary docs/LIVE_ROUND_011.json. One-command check: scripts/verify_live_testnet.py --offline / --require-applied. Public-miner package deploy/public-miners/ + docs/PUBLIC_MINERS.md is prepared, not deployed; swap drafts docs/SWAP_TEST.md not sent.

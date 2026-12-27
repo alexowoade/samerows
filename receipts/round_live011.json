@@ -1,0 +1,155 @@
+{
+  "adjusted_blue": {
+    "1": 0.029302503173572678
+  },
+  "adjusted_red": {},
+  "allowed_tables": [
+    "customers",
+    "orders"
+  ],
+  "block_hash": "0x4eb089c101ad2bfa984b9978a717c2691862e2a975f8c427596d4cc2aa1cab9c",
+  "block_number": 8753069,
+  "blue_scores": {
+    "1": 0.05706889685384309
+  },
+  "blue_submissions": [
+    {
+      "age_epochs": null,
+      "clean_rounds": 0,
+      "coldkey": "5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq",
+      "commit_order": 1,
+      "sql": "SELECT c.region, _agg.paid_total AS paid_total, COALESCE(_agg.order_count, 0) AS order_count FROM customers AS c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN o.status = 'paid' THEN o.amount END) AS paid_total, COUNT(*) AS order_count FROM orders AS o GROUP BY customer_id) AS _agg ON _agg.customer_id = c.id",
+      "uid": 1
+    }
+  ],
+  "blue_uids": [
+    1
+  ],
+  "blue_weights_mechid_0": {
+    "0": 0.9706974968264274,
+    "1": 0.029302503173572678
+  },
+  "bounty_escrowed": {},
+  "bounty_payable": {},
+  "clean_rounds_by_coldkey": {
+    "5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq": 1
+  },
+  "commit_close_block_number": 8753067,
+  "config_hash": "76384a00929b0154293f692d69119217b01f99cae2c93d6874052bcd28fa71cf",
+  "ddl": [
+    "CREATE TABLE customers (id INTEGER PRIMARY KEY, region VARCHAR NOT NULL)",
+    "CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, amount DECIMAL(18,2) NOT NULL, status VARCHAR NOT NULL)"
+  ],
+  "debt": {},
+  "duckdb_pinned": "1.4.1",
+  "duckdb_version": "1.4.1",
+  "errors": [],
+  "git_sha": "5433171",
+  "holdback": {
+    "ck:5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq": 0.030838612666874952
+  },
+  "ledger_before": {
+    "debt": {},
+    "holdback": {
+      "ck:5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq": 0.0030722189866045427
+    },
+    "pending_bounties": []
+  },
+  "mechanism_config": {
+    "bounty_factor": 0.4,
+    "bounty_per_collected_slash": 0.8,
+    "break_stake_floor": 0.05,
+    "burn_in_clean_rounds": 5,
+    "burn_in_epochs": 10,
+    "burn_in_floor": 0.1,
+    "duckdb_installed": "1.4.1",
+    "duckdb_pinned": "1.4.1",
+    "holdback_cap": 0.5,
+    "holdback_fraction": 0.5,
+    "holdback_release_fraction": 0.25,
+    "min_saving_floor": 0.05,
+    "near_equal_work_band": 0.02,
+    "slash_factor": 0.5,
+    "sqlglot_version": "30.41.0"
+  },
+  "netuid": 746,
+  "network": "test",
+  "non_reveal_penalties": {},
+  "non_reveal_penalties_input": {},
+  "non_reveal_penalty_coldkeys": {},
+  "original_sql": "\nSELECT c.region,\n       (SELECT SUM(o.amount) FROM orders o\n        WHERE o.customer_id = c.id AND o.status = 'paid') AS paid_total,\n       (SELECT COUNT(*) FROM orders o\n        WHERE o.customer_id = c.id) AS order_count\nFROM customers c\n",
+  "pending_bounties": [],
+  "prev_receipt_hash": "46bf91bde1396b56478366d3054b4e14b81793a9acea1e370e00ba58251fedce",
+  "receipt_hash": "b3d818d5d5bf3da183861e5116311122340ed740d31570c58147aa9bdb1ae932",
+  "receipts": [
+    {
+      "baseline_work": 2511,
+      "burn_in_multiplier": 0.1,
+      "canonical_hash": "8038b159e6c4041c70c49777b1a69329453a31005c9eca112cda399a3289125f",
+      "logical_work": 1078,
+      "provisional_reward": 0.05706889685384309,
+      "reason": "ok",
+      "role": "blue",
+      "uid": 1,
+      "valid": true
+    },
+    {
+      "credited": 0.0007680547466511357,
+      "released": 0.0007680547466511357,
+      "role": "holdback_release",
+      "uid": 1
+    }
+  ],
+  "red_scores": {},
+  "red_submissions": [],
+  "red_uids": [],
+  "red_weights_mechid_1": {
+    "0": 1.0
+  },
+  "round_id": "live011",
+  "seed": 11573090586365583429,
+  "seed_block_delay": 2,
+  "seed_source": "finalized_block_hash",
+  "signature": "6806468f8ac6b62e0309a86818f3c9557631916d3e5000118a0f98699581ee753853834e5214f918180157e893cdbbb6961f1d719b1886422c3f6e2e0f2a4b83",
+  "signer_hotkey": "5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz",
+  "slash_collected": {},
+  "standing_best_before": null,
+  "standing_best_by_task": {
+    "2527a4552c248761": {
+      "sql": "SELECT c.region, _agg.paid_total AS paid_total, COALESCE(_agg.order_count, 0) AS order_count FROM customers AS c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN o.status = 'paid' THEN o.amount END) AS paid_total, COUNT(*) AS order_count FROM orders AS o GROUP BY customer_id) AS _agg ON _agg.customer_id = c.id",
+      "task_id": "2527a4552c248761",
+      "work": 1078
+    },
+    "c746921fb58d7006": {
+      "sql": "SELECT c.region, _agg.paid_total AS paid_total, COALESCE(_agg.order_count, 0) AS order_count FROM customers AS c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN o.status = 'paid' THEN o.amount END) AS paid_total, COUNT(*) AS order_count FROM orders AS o GROUP BY customer_id) AS _agg ON _agg.customer_id = c.id",
+      "task_id": "c746921fb58d7006",
+      "work": 1756
+    }
+  },
+  "standing_best_work": 1078,
+  "task_id": "2527a4552c248761",
+  "timestamp_ns": 1798381181625422008,
+  "weight_outcomes": {
+    "0": {
+      "dry_run": false,
+      "mechid": 0,
+      "netuid": 746,
+      "network": "test",
+      "result": "ExtrinsicResult(success=True, message='Success', block_hash='0x6cda0fb5f5ff24ff1861d4029c8192db1c60f016f2bca76a23fc1eb450c8786f', extrinsic_id='8753074-0007', explorer_url=None, fee=\u03c40.000000000, events=[{'phase': 'ApplyExtrinsic', 'extrinsic_idx': 7, 'event': {'event_index': '076c', 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 746, '0x99c1353ec9f2e29f1957b5de29a0adacc90887815766d06ddb1d08c28d6dd647', 35192961)}, 'event_index': 7, 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 746, '0x99c1353ec9f2e29f1957b5de29a0adacc90887815766d06ddb1d08c28d6dd647', 35192961), 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 7, 'event': {'event_index': '0600', 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}}, 'event_index': 6, 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}, 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 7, 'event': {'event_index': '0000', 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}}, 'event_index': 0, 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}, 'topics': []}], error=None, data={'reveal_round': 35192961})",
+      "weights": {
+        "0": 0.9706974968264274,
+        "1": 0.029302503173572678
+      }
+    },
+    "1": {
+      "dry_run": false,
+      "mechid": 1,
+      "netuid": 746,
+      "network": "test",
+      "result": "ExtrinsicResult(success=True, message='Success', block_hash='0x53419ac138488180e40ba66736f6717dc174c52e4a52927a8a2747f3e8b3ea6a', extrinsic_id='8753077-0006', explorer_url=None, fee=\u03c40.000000000, events=[{'phase': 'ApplyExtrinsic', 'extrinsic_idx': 6, 'event': {'event_index': '076c', 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 4842, '0x8e3b6e8ab620f9fa1cc21d56a1581560ea16ea63f14570cb44f868dfbd129578', 35192961)}, 'event_index': 7, 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 4842, '0x8e3b6e8ab620f9fa1cc21d56a1581560ea16ea63f14570cb44f868dfbd129578', 35192961), 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 6, 'event': {'event_index': '0600', 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}}, 'event_index': 6, 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}, 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 6, 'event': {'event_index': '0000', 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}}, 'event_index': 0, 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}, 'topics': []}], error=None, data={'reveal_round': 35192961})",
+      "weights": {
+        "0": 1.0
+      }
+    }
+  }
+}

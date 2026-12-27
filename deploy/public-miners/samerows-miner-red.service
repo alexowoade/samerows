@@ -1,0 +1,22 @@
+[Unit]
+Description=SameRows Red miner UID 2 (NetUID 746 testnet)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=samerows
+WorkingDirectory=/opt/samerows
+EnvironmentFile=/etc/samerows/miner-red.env
+ExecStart=/opt/samerows/.venv/bin/uvicorn neurons.miner:app --host 0.0.0.0 --port 8092
+Restart=on-failure
+RestartSec=5
+MemoryMax=512M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/samerows
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+# Optional health/dashboard front door only. ServeAxon advertises
+# ip:port and validators dial http://ip:8091 / :8092 directly, so
+# Caddy cannot replace the public miner ports. Keep miner commit
+# endpoints off the public HTTPS name: only /health is proxied.
+samerows-miners.duckdns.org {
+    handle /blue/health {
+        uri strip_prefix /blue
+        reverse_proxy 127.0.0.1:8091
+    }
+    handle /red/health {
+        uri strip_prefix /red
+        reverse_proxy 127.0.0.1:8092
+    }
+    handle {
+        respond "SameRows miners: validator-authenticated, see /blue/health and /red/health" 200
+    }
+}

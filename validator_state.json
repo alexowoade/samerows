@@ -1,4 +1,18 @@
 {
-  "prev_receipt_hash": "2ed702af58647b5260fe42eba9249068643cb668e43d6af8d24d9bc144522461",
-  "standing_best_work": 1831
+  "clean_rounds_by_coldkey": {
+    "5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq": 1
+  },
+  "prev_receipt_hash": "b3d818d5d5bf3da183861e5116311122340ed740d31570c58147aa9bdb1ae932",
+  "standing_best_by_task": {
+    "2527a4552c248761": {
+      "sql": "SELECT c.region, _agg.paid_total AS paid_total, COALESCE(_agg.order_count, 0) AS order_count FROM customers AS c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN o.status = 'paid' THEN o.amount END) AS paid_total, COUNT(*) AS order_count FROM orders AS o GROUP BY customer_id) AS _agg ON _agg.customer_id = c.id",
+      "task_id": "2527a4552c248761",
+      "work": 1078
+    },
+    "c746921fb58d7006": {
+      "sql": "SELECT c.region, _agg.paid_total AS paid_total, COALESCE(_agg.order_count, 0) AS order_count FROM customers AS c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN o.status = 'paid' THEN o.amount END) AS paid_total, COUNT(*) AS order_count FROM orders AS o GROUP BY customer_id) AS _agg ON _agg.customer_id = c.id",
+      "task_id": "c746921fb58d7006",
+      "work": 1756
+    }
+  }
 }

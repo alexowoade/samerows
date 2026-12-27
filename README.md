@@ -24,11 +24,15 @@ therefore collects nothing from a fresh Blue.
 SameRows competes on the query text itself and adds an adversarial Red
 market whose job is to falsify rewrites. No index suggestions, no DDL
 from miners, ever. The realtime judge test at
-https://samerows.pages.dev runs the validator sandbox and Red hunt on
-https://samerows-api.duckdns.org with dry-run weights; chain weight
-rounds run separately from the operator PC.
+https://samerows.pages.dev runs the live validator mechanism
+(sandbox, Red hunt, slash/bounty) on
+https://samerows-api.duckdns.org with dry-run weights and no
+wallet; captured chain proof is below, and chain weight rounds
+run separately from the operator PC. Verify in one command:
+`python scripts/verify_live_testnet.py --offline` (receipts) or
+`--require-applied` (live read-only chain check).
 
-## What is proven today (updated 25 Dec 2026)
+## What is proven today (updated 27 Dec 2026)
 
 - Allowlist SQL validation: only validator-owned tables and approved
   deterministic functions. `random()`, file reads, DDL/DML and unknown
@@ -220,3 +224,21 @@ as a CI gate, not part of the subnet.
   only, no chain transaction). Proof page:
   https://samerows.pages.dev. 80/20 split and escrow deployment
   remain operator steps on Alex's word. MIT licensed (LICENSE).
+
+
+## live011 + gaps 2-4 (27 Dec 2026)
+
+- live011 clean earning round after audit fixes: Blue score
+  0.057069, adjusted 0.029303, mechid 0 weights
+  {1: 0.029303, 0: 0.970697} extrinsic 8753074-0007, mechid 1
+  burn-only extrinsic 8753077-0006, timelocked reveal round
+  35192961, receipt
+  b3d818d5d5bf3da183861e5116311122340ed740d31570c58147aa9bdb1ae932.
+  Summary: docs/LIVE_ROUND_011.json.
+- Public persistent miners: deployment package in
+  deploy/public-miners/ plus docs/PUBLIC_MINERS.md (systemd
+  units, validator auth, DuckDB pin, hotkey-only risk, ServeAxon
+  ip:port). Not deployed yet; miners remain operator-PC until
+  verify --require-axons passes.
+- Swap test drafts for ClearNet (776) and AXIOM (760):
+  docs/SWAP_TEST.md, not sent.
