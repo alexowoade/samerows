@@ -278,3 +278,30 @@ number sets are never mixed, and receipts record version and pin.
 - Simulation: 20/20 fixed seeds, config_hash 07cd24015e3fc61a894258af862880e38575e1469c50203a737b4313550890c9 (docs/SIMULATION_PROOF.md).
 - Benchmark hero unchanged: 26735 -> 16000 (40.2%), miner source labelled; handwritten tasks labelled.
 - Full receipts published for live001-live008. live011 clean round 27 Dec 2026: mechid 0 extrinsic 8753074-0007, mechid 1 extrinsic 8753077-0006, timelocked reveal round 35192961, summary docs/LIVE_ROUND_011.json. One-command check: scripts/verify_live_testnet.py --offline / --require-applied. Public miners deployed on EC2 27 Dec 2026: Blue 13.60.95.31:8091 and Red 13.60.95.31:8092, /health ok on both, validator auth on, no wallet keys on EC2. ServeAxon published from operator PC: Blue extrinsic 8753335-0009, Red extrinsic 8753339-0007. Revealed mechid 0 weights read back: UID 1 0.029298061114155793, UID 0 0.9707019388858442; mechid 1 burn-only {0: 1.0}. Swap drafts docs/SWAP_TEST.md not sent.
+
+- live012 honest failure 27 Dec 2026: first round against the
+  public EC2 Red miner failed. POST /red/commit returned HTTP 500
+  because substrateinterface was missing in /opt/samerows/.venv,
+  so the sr25519 auth verifier raised before the commit handler
+  ran. Blue earned 0, Red filed nothing, weights burn-only on
+  both mechids, extrinsics 8753481-0006 (mechid 0) /
+  8753484-0007 (mechid 1), receipt
+  a50fcd50419d4263f03ae9bd539ba21a114605f7a72fda29081c21bf309c5848.
+  Fix: installed substrate-interface 1.9.0 into the EC2 venv,
+  restarted samerows-miner-blue/red only, judge API untouched,
+  dry round against public Red then passed (bounty 0.02, slash
+  0.025, no errors) before live013.
+- live013 27 Dec 2026: public Red miner on EC2
+  (http://13.60.95.31:8092, validator auth) broke the staged
+  buggy Blue (status NOT IN ('open','void')). Blue score -0.025,
+  Red score 0.02, bounty payable now 0.02 mechid 1 weight to
+  UID 2, bounty escrowed 0, slash collected 0.025 from holdback
+  ledger (0.030839 -> 0.005839; bond is a ledger entry, no
+  bonded tokens moved). Mechid 0 weights {0: 1.0} extrinsic
+  8753651-0006, mechid 1 weights {2: 0.02, 0: 0.98} extrinsic
+  8753654-0006, receipt
+  a828ea96849891b95383bb63765353a6c6014bb66f0c8f27f7c4912417a7639d,
+  errors []. Summary docs/LIVE_ROUND_013.json. Verify:
+  scripts/verify_live_testnet.py --offline (latest captured
+  live013, live011 revealed proof retained) and
+  --require-applied --require-axons live read-only.

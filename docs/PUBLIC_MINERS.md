@@ -12,6 +12,13 @@ validator at fresh ServeAxon endpoints:
   PC (safer variant below). Validator auth on, DuckDB 2.0.1 pin.
 - Revealed mechid 0 weights read back from chain after live011:
   UID 1 0.029298, UID 0 0.970702.
+- live012 failed honestly: public Red /red/commit HTTP 500,
+  substrateinterface missing on EC2. Fixed with
+  substrate-interface 1.9.0 in the EC2 venv (required wherever
+  SAMEROWS_REQUIRE_AUTH=true), miners restarted only.
+- live013: public Red broke staged buggy Blue, bounty payable
+  0.02 mechid 1 UID 2, slash collected 0.025, extrinsics
+  8753651-0006 / 8753654-0006.
 - Check anytime: `python scripts/verify_live_testnet.py
   --require-applied --require-axons` (read-only, no wallet).
 
@@ -29,7 +36,9 @@ being public does not claim otherwise.
   `http://ip:port`; a DuckDNS/Caddy HTTPS name cannot be the axon
   endpoint. Caddy is optional, health checks only
   (`deploy/public-miners/Caddyfile.example`).
-- Validator auth is required: `SAMEROWS_REQUIRE_AUTH=true` with
+- Validator auth is required, and substrate-interface must be
+  installed in the miner venv or authenticated commits 500
+  (live012): `SAMEROWS_REQUIRE_AUTH=true` with
   `SAMEROWS_VALIDATOR_HOTKEYS` set to validator-permit hotkeys.
   An empty allowlist authorizes nobody. Unauthenticated requests
   to commit/reveal endpoints get 403.

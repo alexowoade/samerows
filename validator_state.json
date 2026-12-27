@@ -1,13 +1,13 @@
 {
   "clean_rounds_by_coldkey": {
-    "5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq": 1
+    "5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq": 0
   },
-  "prev_receipt_hash": "b3d818d5d5bf3da183861e5116311122340ed740d31570c58147aa9bdb1ae932",
+  "prev_receipt_hash": "a828ea96849891b95383bb63765353a6c6014bb66f0c8f27f7c4912417a7639d",
   "standing_best_by_task": {
     "2527a4552c248761": {
       "sql": "SELECT c.region, _agg.paid_total AS paid_total, COALESCE(_agg.order_count, 0) AS order_count FROM customers AS c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN o.status = 'paid' THEN o.amount END) AS paid_total, COUNT(*) AS order_count FROM orders AS o GROUP BY customer_id) AS _agg ON _agg.customer_id = c.id",
       "task_id": "2527a4552c248761",
-      "work": 1078
+      "work": 1365
     },
     "c746921fb58d7006": {
       "sql": "SELECT c.region, _agg.paid_total AS paid_total, COALESCE(_agg.order_count, 0) AS order_count FROM customers AS c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN o.status = 'paid' THEN o.amount END) AS paid_total, COUNT(*) AS order_count FROM orders AS o GROUP BY customer_id) AS _agg ON _agg.customer_id = c.id",

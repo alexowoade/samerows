@@ -9,7 +9,8 @@ Live read-only (needs bittensor, requirements-chain.txt):
 Checks subnet identity expectations, UID 0/1/2 hotkeys, mechanism
 count, commit-reveal, axon advertisements (warning unless
 --require-axons), revealed weights when the SDK exposes them, and
-the captured live011 timelocked weight extrinsics. Never submits a
+the captured live013 timelocked weight extrinsics (latest), while
+retaining the live011 revealed-weight proof. Never submits a
 transaction and never needs a wallet. Exit 0 only if every required
 check passes; warnings are printed but do not fail the run.
 """
@@ -35,8 +36,12 @@ EXPECTED = {
     },
     "mechanism_count": 2,
     "commit_reveal_enabled": True,
-    "latest_extrinsics": {"mechid_0": "8753074-0007",
-                          "mechid_1": "8753077-0006"},
+    "latest_round": "live013",
+    "latest_extrinsics": {"mechid_0": "8753651-0006",
+                          "mechid_1": "8753654-0006"},
+    "live011_extrinsics": {"mechid_0": "8753074-0007",
+                           "mechid_1": "8753077-0006"},
+    "live011_revealed_uid1": 0.029298061114155793,
 }
 EXTRINSIC_RE = re.compile(r"^\d+-\d{4}$")
 
@@ -48,16 +53,21 @@ def _check(checks, name, ok, detail="", required=True):
 
 def verify_offline(root: Path = ROOT) -> dict:
     checks = []
-    path = root / "docs" / "LIVE_ROUND_011.json"
     try:
-        live = json.loads(path.read_text())
+        live = json.loads(
+            (root / "docs" / "LIVE_ROUND_013.json").read_text())
+        live011 = json.loads(
+            (root / "docs" / "LIVE_ROUND_011.json").read_text())
     except Exception as exc:
-        _check(checks, "live011_summary_readable", False, exc)
+        _check(checks, "live013_summary_readable", False, exc)
         return {"status": "fail", "mode": "offline", "checks": checks}
     _check(checks, "netuid", live.get("netuid") == EXPECTED["netuid"],
            live.get("netuid"))
     _check(checks, "network", live.get("network") == "test",
            live.get("network"))
+    _check(checks, "latest_round_is_live013",
+           live.get("round_id") == EXPECTED["latest_round"],
+           live.get("round_id"))
     _check(checks, "signer_is_validator_uid0",
            live.get("signer_hotkey") == EXPECTED["hotkeys"][0])
     for mechid in (0, 1):
@@ -71,19 +81,43 @@ def verify_offline(root: Path = ROOT) -> dict:
         _check(checks, f"mechid_{mechid}_extrinsic_is_latest_captured",
                ext == EXPECTED["latest_extrinsics"][f"mechid_{mechid}"],
                ext)
-    _check(checks, "blue_uid1_weight_positive",
-           float((live.get("weights_mechid_0") or {}).get("1", 0)) > 0)
+    _check(checks, "red_uid2_bounty_weight_positive",
+           float((live.get("weights_mechid_1") or {}).get("2", 0)) > 0)
+    _check(checks, "red_bounty_payable_0_02",
+           abs(float(live.get("bounty_payable_mechid_1_uid_2", 0))
+               - 0.02) < 1e-12,
+           live.get("bounty_payable_mechid_1_uid_2"))
+    _check(checks, "slash_collected_0_025",
+           abs(float(live.get("slash_collected", 0)) - 0.025) < 1e-12,
+           live.get("slash_collected"))
     _check(checks, "no_errors", live.get("errors") == [])
     _check(checks, "receipt_hash_format",
            bool(re.fullmatch(r"[0-9a-f]{64}",
                              str(live.get("receipt_hash", "")))))
+    # Retained live011 revealed proof (clean Blue round).
+    for mechid in (0, 1):
+        ext = (live011.get("extrinsics") or {}).get(
+            f"mechid_{mechid}", "")
+        _check(checks, f"live011_mechid_{mechid}_extrinsic_retained",
+               ext == EXPECTED["live011_extrinsics"][f"mechid_{mechid}"],
+               ext)
+    revealed = (live011.get("revealed_weights_mechid_0") or {})
+    _check(checks, "live011_revealed_uid1_weight_retained",
+           abs(float(revealed.get("1", 0))
+               - EXPECTED["live011_revealed_uid1"]) < 1e-15,
+           revealed.get("1"))
+    _check(checks, "blue_uid1_weight_positive",
+           float((live011.get("weights_mechid_0") or {}).get("1", 0)) > 0)
     ok = all(c["ok"] for c in checks if c["required"])
     return {"status": "pass" if ok else "fail", "mode": "offline",
-            "netuid": EXPECTED["netuid"], "checks": checks,
+            "netuid": EXPECTED["netuid"],
+            "latest_round": EXPECTED["latest_round"], "checks": checks,
             "explorer": {
                 k: f"https://testnet.taostats.io/extrinsic/{v}"
-                for k, v in EXPECTED["latest_extrinsics"].items()}}
-
+                for k, v in EXPECTED["latest_extrinsics"].items()},
+            "explorer_live011_revealed": {
+                k: f"https://testnet.taostats.io/extrinsic/{v}"
+                for k, v in EXPECTED["live011_extrinsics"].items()}}
 
 def _as_int(value):
     try:

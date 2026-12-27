@@ -229,7 +229,7 @@ as a CI gate, not part of the subnet.
   remain operator steps on Alex's word. MIT licensed (LICENSE).
 
 
-## live011 + gaps 2-4 (27 Dec 2026)
+## live011-live013 + gaps 2-4 (27 Dec 2026)
 
 - live011 clean earning round after audit fixes: Blue score
   0.057069, adjusted 0.029303, mechid 0 weights
@@ -250,3 +250,18 @@ as a CI gate, not part of the subnet.
   --require-axons. Detail: docs/PUBLIC_MINERS.md.
 - Swap test drafts for ClearNet (776) and AXIOM (760):
   docs/SWAP_TEST.md, not sent.
+
+- live012 honest failure (27 Dec 2026): public Red returned HTTP
+  500 on /red/commit because substrate-interface was missing on
+  EC2 and the auth verifier could not load; weights burn-only,
+  extrinsics 8753481-0006 / 8753484-0007. Fixed by installing
+  substrate-interface 1.9.0 in the EC2 venv and restarting miners
+  only. Detail kept in docs/PROOF.md.
+- live013 (27 Dec 2026): public Red miner on EC2
+  (13.60.95.31:8092) broke the staged buggy Blue, bounty payable
+  0.02 mechid 1 weight to UID 2, slash collected 0.025 from the
+  holdback ledger, extrinsics 8753651-0006 (mechid 0) /
+  8753654-0006 (mechid 1), receipt
+  a828ea96849891b95383bb63765353a6c6014bb66f0c8f27f7c4912417a7639d.
+  Summary: docs/LIVE_ROUND_013.json. Verify script latest captured
+  is live013 and still checks the live011 revealed proof.

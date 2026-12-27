@@ -1,0 +1,47 @@
+{
+  "block_hash": "0x178f80ea3bba3a66dc622e496f5520763b3a12aa47bc18c61b1d959ec2349776",
+  "block_number": 8753646,
+  "blue_score": -0.025,
+  "blue_setup": "staged buggy Blue on operator PC (status NOT IN open/void)",
+  "blue_uid": 1,
+  "bounty_escrowed": 0.0,
+  "bounty_payable_mechid_1_uid_2": 0.02,
+  "captured": "27 Dec 2026",
+  "duckdb_pinned": "1.4.1",
+  "duckdb_version": "1.4.1",
+  "errors": [],
+  "extrinsics": {
+    "mechid_0": "8753651-0006",
+    "mechid_1": "8753654-0006"
+  },
+  "git_sha": "c492331",
+  "holdback_after": 0.005838612666874951,
+  "holdback_before": 0.030838612666874952,
+  "live012_failure": {
+    "error": "public Red POST /red/commit HTTP 500: substrateinterface missing on EC2, auth verifier could not load",
+    "extrinsics": {
+      "mechid_0": "8753481-0006",
+      "mechid_1": "8753484-0007"
+    },
+    "fix": "installed substrate-interface 1.9.0 into EC2 venv, restarted miners only, dry round then live013 passed",
+    "receipt_hash": "a50fcd50419d4263f03ae9bd539ba21a114605f7a72fda29081c21bf309c5848"
+  },
+  "netuid": 746,
+  "network": "test",
+  "note": "Public Red broke staged buggy Blue; bounty payable now from collected slash/holdback ledger. Full receipt operator-published separately; summary alone cannot recompute receipt hash. Bond is ledger entry, no bonded tokens moved.",
+  "prev_receipt_hash": "a50fcd50419d4263f03ae9bd539ba21a114605f7a72fda29081c21bf309c5848",
+  "receipt_hash": "a828ea96849891b95383bb63765353a6c6014bb66f0c8f27f7c4912417a7639d",
+  "red_score": 0.02,
+  "red_setup": "public Red miner on EC2 http://13.60.95.31:8092",
+  "red_uid": 2,
+  "round_id": "live013",
+  "signer_hotkey": "5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz",
+  "slash_collected": 0.025,
+  "weights_mechid_0": {
+    "0": 1.0
+  },
+  "weights_mechid_1": {
+    "0": 0.98,
+    "2": 0.02
+  }
+}

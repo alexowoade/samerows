@@ -1,0 +1,203 @@
+{
+  "adjusted_blue": {
+    "1": 0.0
+  },
+  "adjusted_red": {
+    "2": 0.020000000000000004
+  },
+  "allowed_tables": [
+    "customers",
+    "orders"
+  ],
+  "block_hash": "0x178f80ea3bba3a66dc622e496f5520763b3a12aa47bc18c61b1d959ec2349776",
+  "block_number": 8753646,
+  "blue_scores": {
+    "1": -0.025
+  },
+  "blue_submissions": [
+    {
+      "age_epochs": null,
+      "clean_rounds": 1,
+      "coldkey": "5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq",
+      "commit_order": 1,
+      "sql": "\nSELECT c.region, a.paid_total, COALESCE(a.order_count, 0) AS order_count\nFROM customers c\nLEFT JOIN (\n    SELECT customer_id,\n           SUM(CASE WHEN status NOT IN ('open', 'void') THEN amount END) AS paid_total,\n           COUNT(*) AS order_count\n    FROM orders\n    GROUP BY customer_id\n) a ON a.customer_id = c.id\n",
+      "uid": 1
+    }
+  ],
+  "blue_uids": [
+    1
+  ],
+  "blue_weights_mechid_0": {
+    "0": 1.0
+  },
+  "bounty_escrowed": {
+    "2": 0.0
+  },
+  "bounty_payable": {
+    "2": 0.020000000000000004
+  },
+  "clean_rounds_by_coldkey": {
+    "5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq": 0
+  },
+  "commit_close_block_number": 8753644,
+  "config_hash": "76384a00929b0154293f692d69119217b01f99cae2c93d6874052bcd28fa71cf",
+  "ddl": [
+    "CREATE TABLE customers (id INTEGER PRIMARY KEY, region VARCHAR NOT NULL)",
+    "CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, amount DECIMAL(18,2) NOT NULL, status VARCHAR NOT NULL)"
+  ],
+  "debt": {},
+  "duckdb_pinned": "1.4.1",
+  "duckdb_version": "1.4.1",
+  "errors": [],
+  "git_sha": "c492331",
+  "holdback": {
+    "ck:5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq": 0.005838612666874951
+  },
+  "ledger_before": {
+    "debt": {},
+    "holdback": {
+      "ck:5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq": 0.030838612666874952
+    },
+    "pending_bounties": []
+  },
+  "mechanism_config": {
+    "bounty_factor": 0.4,
+    "bounty_per_collected_slash": 0.8,
+    "break_stake_floor": 0.05,
+    "burn_in_clean_rounds": 5,
+    "burn_in_epochs": 10,
+    "burn_in_floor": 0.1,
+    "duckdb_installed": "1.4.1",
+    "duckdb_pinned": "1.4.1",
+    "holdback_cap": 0.5,
+    "holdback_fraction": 0.5,
+    "holdback_release_fraction": 0.25,
+    "min_saving_floor": 0.05,
+    "near_equal_work_band": 0.02,
+    "slash_factor": 0.5,
+    "sqlglot_version": "30.41.0"
+  },
+  "netuid": 746,
+  "network": "test",
+  "non_reveal_penalties": {},
+  "non_reveal_penalties_input": {},
+  "non_reveal_penalty_coldkeys": {},
+  "original_sql": "\nSELECT c.region,\n       (SELECT SUM(o.amount) FROM orders o\n        WHERE o.customer_id = c.id AND o.status = 'paid') AS paid_total,\n       (SELECT COUNT(*) FROM orders o\n        WHERE o.customer_id = c.id) AS order_count\nFROM customers c\n",
+  "pending_bounties": [],
+  "prev_receipt_hash": "a50fcd50419d4263f03ae9bd539ba21a114605f7a72fda29081c21bf309c5848",
+  "receipt_hash": "a828ea96849891b95383bb63765353a6c6014bb66f0c8f27f7c4912417a7639d",
+  "receipts": [
+    {
+      "baseline_work": 1365,
+      "canonical_hash": "280966538b1c3803ae82a64252f18c882ec6812ee999c5db57b07e751b3151c0",
+      "logical_work": 1365,
+      "provisional_reward": 0.0,
+      "reason": "below_min_saving_floor",
+      "role": "blue",
+      "uid": 1,
+      "valid": true
+    },
+    {
+      "blue_provisional": 0.0,
+      "blue_provisional_total": 0.0,
+      "bounty": 0.020000000000000004,
+      "bounty_escrowed": 0.0,
+      "bounty_payable_now": 0.020000000000000004,
+      "bounty_scale": 1.0,
+      "break_stake": 0.05,
+      "reason": "rows_differ",
+      "role": "red",
+      "slash_collected": 0.025,
+      "slash_nominal": 0.025,
+      "target": "280966538b1c3803ae82a64252f18c882ec6812ee999c5db57b07e751b3151c0",
+      "target_uid": 1,
+      "uid": 2
+    }
+  ],
+  "red_scores": {
+    "2": 0.020000000000000004
+  },
+  "red_submissions": [
+    {
+      "coldkey": "5GbNW7HEKxWfdDkfCKZemEdTnm55NfwqE3WUtkoSSNhJFT7j",
+      "commit_order": 2,
+      "rows_by_table": {
+        "customers": [
+          [
+            1,
+            "x"
+          ]
+        ],
+        "orders": [
+          [
+            0,
+            1,
+            0,
+            "x"
+          ]
+        ]
+      },
+      "target_canonical_hash": "280966538b1c3803ae82a64252f18c882ec6812ee999c5db57b07e751b3151c0",
+      "uid": 2
+    }
+  ],
+  "red_uids": [
+    2
+  ],
+  "red_weights_mechid_1": {
+    "0": 0.98,
+    "2": 0.020000000000000004
+  },
+  "round_id": "live013",
+  "seed": 8475963483245044725,
+  "seed_block_delay": 2,
+  "seed_source": "finalized_block_hash",
+  "signature": "7044c5e415cf678a722eade26c4d24123349f59558f8549b3caf647c88a5ae780a3df483567d37ac733ea5c35395da72dd0787fa1933b78ffd8431a3e401b88b",
+  "signer_hotkey": "5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz",
+  "slash_collected": {
+    "1": 0.025
+  },
+  "standing_best_before": {
+    "sql": "SELECT c.region, _agg.paid_total AS paid_total, COALESCE(_agg.order_count, 0) AS order_count FROM customers AS c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN o.status = 'paid' THEN o.amount END) AS paid_total, COUNT(*) AS order_count FROM orders AS o GROUP BY customer_id) AS _agg ON _agg.customer_id = c.id",
+    "task_id": "2527a4552c248761",
+    "work": 2393
+  },
+  "standing_best_by_task": {
+    "2527a4552c248761": {
+      "sql": "SELECT c.region, _agg.paid_total AS paid_total, COALESCE(_agg.order_count, 0) AS order_count FROM customers AS c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN o.status = 'paid' THEN o.amount END) AS paid_total, COUNT(*) AS order_count FROM orders AS o GROUP BY customer_id) AS _agg ON _agg.customer_id = c.id",
+      "task_id": "2527a4552c248761",
+      "work": 1365
+    },
+    "c746921fb58d7006": {
+      "sql": "SELECT c.region, _agg.paid_total AS paid_total, COALESCE(_agg.order_count, 0) AS order_count FROM customers AS c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN o.status = 'paid' THEN o.amount END) AS paid_total, COUNT(*) AS order_count FROM orders AS o GROUP BY customer_id) AS _agg ON _agg.customer_id = c.id",
+      "task_id": "c746921fb58d7006",
+      "work": 1756
+    }
+  },
+  "standing_best_work": 1365,
+  "task_id": "2527a4552c248761",
+  "timestamp_ns": 1798388103654163945,
+  "weight_outcomes": {
+    "0": {
+      "dry_run": false,
+      "mechid": 0,
+      "netuid": 746,
+      "network": "test",
+      "result": "ExtrinsicResult(success=True, message='Success', block_hash='0x49f94d1287bfce0c96bc9cd3d8835195dd7f8d767c8d87e7b86ab549d88b9b67', extrinsic_id='8753651-0006', explorer_url=None, fee=\u03c40.000000000, events=[{'phase': 'ApplyExtrinsic', 'extrinsic_idx': 6, 'event': {'event_index': '076c', 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 746, '0x99be73a7ea1ead53a77e0c30bfa304ca1739205ed443098f5167fa07e4541675', 35195840)}, 'event_index': 7, 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 746, '0x99be73a7ea1ead53a77e0c30bfa304ca1739205ed443098f5167fa07e4541675', 35195840), 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 6, 'event': {'event_index': '0600', 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}}, 'event_index': 6, 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}, 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 6, 'event': {'event_index': '0000', 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}}, 'event_index': 0, 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}, 'topics': []}], error=None, data={'reveal_round': 35195840})",
+      "weights": {
+        "0": 1.0
+      }
+    },
+    "1": {
+      "dry_run": false,
+      "mechid": 1,
+      "netuid": 746,
+      "network": "test",
+      "result": "ExtrinsicResult(success=True, message='Success', block_hash='0xce97291e35938b9397ea5df3e9bc1d2c94a0f31ab060f9965bce5319e96c5e96', extrinsic_id='8753654-0006', explorer_url=None, fee=\u03c40.000000000, events=[{'phase': 'ApplyExtrinsic', 'extrinsic_idx': 6, 'event': {'event_index': '076c', 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 4842, '0xace473a98d15239ea1ca7c3996382afa7d8732377708d41b4161eb75613c56d0', 35195841)}, 'event_index': 7, 'module_id': 'SubtensorModule', 'event_id': 'TimelockedWeightsCommitted', 'attributes': ('5DhvWCraWcLvH2UEjbNR24Kvpz5wU69cTVEpX9fBxEX9ZRCz', 4842, '0xace473a98d15239ea1ca7c3996382afa7d8732377708d41b4161eb75613c56d0', 35195841), 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 6, 'event': {'event_index': '0600', 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}}, 'event_index': 6, 'module_id': 'TransactionPayment', 'event_id': 'TransactionFeePaid', 'attributes': {'who': '5F1Q81ifnPoxwajiwxiw9M37RYSaoVpiCbXchbPYQxbqHxk7', 'actual_fee': 0, 'tip': 0}, 'topics': []}, {'phase': 'ApplyExtrinsic', 'extrinsic_idx': 6, 'event': {'event_index': '0000', 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}}, 'event_index': 0, 'module_id': 'System', 'event_id': 'ExtrinsicSuccess', 'attributes': {'dispatch_info': {'weight': {'ref_time': 1652216000, 'proof_size': 56809}, 'class': 'Normal', 'pays_fee': 'No'}}, 'topics': []}], error=None, data={'reveal_round': 35195841})",
+      "weights": {
+        "0": 0.98,
+        "2": 0.020000000000000004
+      }
+    }
+  }
+}

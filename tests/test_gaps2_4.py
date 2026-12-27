@@ -13,19 +13,29 @@ import serve_axon
 import verify_live_testnet as verify
 
 
-def test_verify_offline_passes_on_captured_live011():
+def test_verify_offline_passes_on_captured_live013():
     report = verify.verify_offline()
     assert report["status"] == "pass", report["checks"]
-    assert report["explorer"]["mechid_0"].endswith("8753074-0007")
-    assert report["explorer"]["mechid_1"].endswith("8753077-0006")
+    assert report["latest_round"] == "live013"
+    assert report["explorer"]["mechid_0"].endswith("8753651-0006")
+    assert report["explorer"]["mechid_1"].endswith("8753654-0006")
+    # live011 revealed proof retained
+    assert report["explorer_live011_revealed"]["mechid_0"].endswith(
+        "8753074-0007")
+    names = {c["name"]: c["ok"] for c in report["checks"]}
+    assert names["live011_revealed_uid1_weight_retained"]
+    assert names["red_bounty_payable_0_02"]
+    assert names["slash_collected_0_025"]
 
 
 def test_verify_offline_fails_on_tampered_extrinsic(tmp_path):
     docs = tmp_path / "docs"
     docs.mkdir()
-    live = json.loads((ROOT / "docs/LIVE_ROUND_011.json").read_text())
-    live["extrinsics"]["mechid_0"] = "1-0001"
-    (docs / "LIVE_ROUND_011.json").write_text(json.dumps(live))
+    for name in ("LIVE_ROUND_011.json", "LIVE_ROUND_013.json"):
+        live = json.loads((ROOT / "docs" / name).read_text())
+        if name.endswith("013.json"):
+            live["extrinsics"]["mechid_0"] = "1-0001"
+        (docs / name).write_text(json.dumps(live))
     assert verify.verify_offline(tmp_path)["status"] == "fail"
 
 
@@ -77,7 +87,8 @@ def test_swap_drafts_cover_both_rivals():
 def test_site_wording_realtime_mechanism_captured_chain():
     html = (ROOT / "site/index.html").read_text()
     assert "live mechanism, captured chain proof below" in html
-    assert "8753074-0007" in html and "8753077-0006" in html
+    assert "8753651-0006" in html and "8753654-0006" in html
+    assert "8753074-0007" in html  # live011 revealed proof retained
     assert "chain weights live on NetUID 746" not in html
 
 
@@ -103,3 +114,11 @@ def test_axon_endpoint_reads_legacy_axons_shape():
     assert verify.axon_endpoint(Meta(), 0) is None
     assert verify.axon_endpoint(Meta(), 1) == "13.60.95.31:8091"
     assert verify.axon_endpoint(Meta(), 2) == "13.60.95.31:8092"
+
+
+def test_live012_failure_kept_in_proof():
+    text = (ROOT / "docs/PROOF.md").read_text()
+    assert "live012 honest failure" in text
+    assert "8753481-0006" in text and "8753484-0007" in text
+    assert "substrateinterface was missing" in text
+    assert "a828ea96849891b95383bb63765353a6c6014bb66f0c8f27f7c4912417a7639d" in text
