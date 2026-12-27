@@ -32,6 +32,14 @@ run separately from the operator PC. Verify in one command:
 `python scripts/verify_live_testnet.py --offline` (receipts) or
 `--require-applied` (live read-only chain check).
 
+## Presentation pack
+
+- Pitch and 30 second judge path: docs/PITCH.md
+- Go-to-market one page: docs/GTM.md
+- Two minute video script: docs/VIDEO_SCRIPT.md
+- Round log: docs/ROUND_LOG.md
+- Independent miner trial: docs/INDEPENDENT_MINER_TRIAL.md
+
 ## Submission checklist (Track 1, checked 27 Dec 2026)
 
 | Required deliverable | Evidence |
@@ -44,7 +52,7 @@ run separately from the operator PC. Verify in one command:
 | Public miners + ServeAxon | Blue 13.60.95.31:8091, Red 13.60.95.31:8092; ServeAxon 8753335-0009 / 8753339-0007 |
 | One-command verification | `python scripts/verify_live_testnet.py --require-applied --require-axons` |
 | Demo video | https://youtu.be/3XEG3J5kckY (Checkpoint 2; final video still to record) |
-| Pitch / GTM | docs/GTM_AND_MAINNET.md |
+| Pitch / GTM / video | docs/PITCH.md, docs/GTM.md, docs/VIDEO_SCRIPT.md, docs/GTM_AND_MAINNET.md |
 | Independent miner | Not yet: swap invitations sent 27 Dec 2026, protocol in docs/INDEPENDENT_MINER_TRIAL.md |
 
 ## Status and limitations (27 Dec 2026)

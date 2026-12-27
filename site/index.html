@@ -33,6 +33,10 @@
   .stat .n{font-size:1.55rem;font-weight:800;line-height:1.15}
   .stat .l{color:var(--muted);font-size:.9rem;margin-top:4px}
   .captured{color:var(--accent2);font-weight:700}
+  .judge-path{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:0 0 22px}
+  .judge-path a{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;color:var(--ink);text-decoration:none}
+  .judge-path b{display:block;margin-bottom:4px}
+  .judge-path span{color:var(--muted);font-size:.92rem}
   section{margin-top:44px}
   h2{font-size:clamp(1.5rem,4vw,2rem);margin:0 0 8px;letter-spacing:-.01em}
   .lede{color:var(--muted);max-width:52em;margin:0 0 18px}
@@ -122,6 +126,12 @@
     <a class="btn" href="#verify">Verify a receipt hash yourself</a>
     <a class="btn" href="#red-break" style="color:#f87171;border-color:#e5484d">See the 1-row <span style="color:#e5484d;font-weight:800">Red</span> break</a>
   </div>
+
+  <nav class="judge-path" aria-label="30 second judge path">
+    <a href="#live-test"><b>1. Try it in 30 seconds</b><span>Good Blue survives. Echo earns 0.</span></a>
+    <a href="#live-test"><b>2. Break it</b><span>Buggy Blue, Red counterexample, slash and bounty.</span></a>
+    <a href="#round-log"><b>3. Verify chain proof</b><span>live011 and live013 extrinsics, round log, verify command.</span></a>
+  </nav>
 
   <div class="live" id="live-test">
     <span class="badge" id="liveBadge">Realtime validator test · live mechanism, captured chain proof below</span>
