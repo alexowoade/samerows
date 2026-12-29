@@ -22,6 +22,7 @@
          border-radius:999px;padding:4px 12px;font-size:.85rem;font-weight:600}
   h1{font-size:clamp(2.1rem,6vw,3.6rem);line-height:1.08;margin:18px 0 10px;letter-spacing:-.02em}
   h1 .hl{color:var(--accent)}
+  .simple{font-size:clamp(1.05rem,2.8vw,1.3rem);font-weight:700;margin:0 0 10px;max-width:42em}
   .sub{color:var(--muted);font-size:clamp(1rem,2.6vw,1.2rem);max-width:46em;margin:0 0 22px}
   .cta{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 30px}
   .btn{display:inline-block;padding:11px 18px;border-radius:10px;font-weight:700;
@@ -115,6 +116,8 @@
 <header>
   <span class="badge">Bittensor testnet · NetUID 746</span>
   <h1>Same rows. <span class="hl">Less work.</span><br>Break it if you can.</h1>
+  <p class="simple">Blue makes a slow query faster. Red tries to prove
+  Blue wrong. The validator only pays rewrites nobody can break.</p>
   <p class="sub">Blue miners rewrite SQL so it returns identical rows for less
   deterministic logical work. Red miners earn a bounty for a counterexample
   database that proves a rewrite wrong, and the broken Blue is slashed more
@@ -496,6 +499,7 @@ function toyWork(kind) {
 }
 var liveResult = null;
 function runBrowserFallback() {
+  clearLiveBoxes("running...");
   var bond = parseFloat(document.getElementById("bondSelect").value);
   var checks = LIVE_DBS.map(function (db) {
     var o = originalRows(db), r = rewriteRows(liveKind, db);
@@ -568,6 +572,27 @@ function extractReceiptRaw(rawText) {
   }
   return null;
 }
+function clearLiveBoxes(note) {
+  /* A new run, a preset change, or an error must never leave the
+     previous round's boxes looking like this round's result. */
+  ["liveDb", "liveOriginal", "liveRewrite", "liveMoney"].forEach(
+    function (id) { document.getElementById(id).textContent = note || ""; });
+  liveResult = null;
+}
+function fmtDisplayRows(box, source) {
+  if (!box) return "rows not returned by the server yet";
+  if (box.error) return "query error on " + source + ": " + box.error;
+  var lines = box.rows.map(function (row) {
+    return "(" + row.map(function (c) {
+      return c === null ? "NULL" : String(c);
+    }).join(", ") + ")";
+  });
+  if (!lines.length) lines = ["(no rows)"];
+  if (box.total > box.rows.length)
+    lines.push("... showing " + box.rows.length + " of " + box.total + " rows");
+  lines.push("rows from: " + source);
+  return lines.join("\n");
+}
 async function runBackendTest() {
   var bond = parseFloat(document.getElementById("bondSelect").value);
   var custom = document.getElementById("customSql").value.trim();
@@ -575,6 +600,7 @@ async function runBackendTest() {
   var v = document.getElementById("liveVerdict");
   v.textContent = "Running realtime validator round on server...";
   v.className = "warn";
+  clearLiveBoxes("running...");
   var resp;
   try {
     resp = await fetch(SAMEROWS_API_BASE + "/judge/round", {
@@ -613,9 +639,11 @@ async function runBackendTest() {
   document.getElementById("liveDb").textContent = r.counterexample
     ? JSON.stringify(r.counterexample, null, 1)
     : "Red found no counterexample.";
+  var shown = r.display_rows || {};
   document.getElementById("liveOriginal").textContent =
-    "seeded hidden databases on server (seed in receipt)";
-  document.getElementById("liveRewrite").textContent = sql;
+    fmtDisplayRows(shown.original, shown.source || "server database");
+  document.getElementById("liveRewrite").textContent =
+    fmtDisplayRows(shown.rewrite, shown.source || "server database");
   document.getElementById("liveMoney").textContent = money.join("\n");
   v.textContent = "Realtime server verdict: " + r.verdict;
   v.className = r.verdict === "BROKEN" ? "bad"
@@ -651,7 +679,7 @@ function showLiveError(message) {
   var v = document.getElementById("liveVerdict");
   v.textContent = "Realtime test error: " + message;
   v.className = "bad";
-  liveResult = null;
+  clearLiveBoxes("no result: the last run errored, fix the SQL and run again");
   return null;
 }
 Array.prototype.forEach.call(document.querySelectorAll("[data-rewrite]"), function (b) {
@@ -660,6 +688,7 @@ Array.prototype.forEach.call(document.querySelectorAll("[data-rewrite]"), functi
     Array.prototype.forEach.call(document.querySelectorAll("[data-rewrite]"), function (x) {
       x.setAttribute("aria-pressed", x === b ? "true" : "false");
     });
+    clearLiveBoxes("preset changed: run again for a fresh result");
     document.getElementById("liveVerdict").textContent =
       "Preset selected. Click Run realtime round.";
     document.getElementById("liveVerdict").className = "warn";

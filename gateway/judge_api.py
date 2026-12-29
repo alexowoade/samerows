@@ -29,7 +29,7 @@ from samerows.mechanism import (BlueSubmission, RedSubmission,
 from samerows.red_engine import find_counterexample
 from samerows.sandbox import (canonical_hash, check_counterexample,
                               duckdb_pin_error, duckdb_version,
-                              validate_sql)
+                              run_query, validate_sql)
 from samerows.tasks import (ALLOWED_TABLES, COUNTEREXAMPLE_ROWS, DDL,
                            ORIGINAL_SQL)
 
@@ -116,6 +116,26 @@ def _env_int(name: str, default: int) -> int:
         return int(os.environ.get(name, default))
     except ValueError:
         return default
+
+
+DISPLAY_ROW_CAP = 20
+
+
+def _display_rows(sql, setup, rows_by_table=None):
+    """Rows for the judge page boxes: plain values, capped, with the
+    true total so a capped box never looks complete."""
+    result = run_query(setup, sql, rows_by_table=rows_by_table,
+                       allowed_tables=ALLOWED_TABLES)
+    if "error" in result:
+        return {"rows": [], "total": 0, "error": str(result["error"])}
+    rows = [[cell[1] if isinstance(cell, (list, tuple)) and len(cell) == 2
+             else cell for cell in row] for row in result["rows"]]
+    # Display only: the query has no ORDER BY, so sort for a stable
+    # side-by-side box instead of plan-order noise.
+    rows.sort(key=repr)
+    return {"rows": rows[:DISPLAY_ROW_CAP], "total": len(rows),
+            "error": None}
+
 
 
 def create_app(rate_limit: int | None = None,
@@ -239,6 +259,19 @@ def create_app(rate_limit: int | None = None,
         work_before = blue_receipt.get("baseline_work")
         work_after = (blue_receipt.get("logical_work")
                       if hidden_valid else None)
+        # Rows the judge page shows: on the counterexample database
+        # when Red broke it (the differing rows are the proof), else
+        # on the first seeded hidden database.
+        if red_break:
+            rows_source = "Red counterexample database"
+            display_original = _display_rows(
+                ORIGINAL_SQL, DDL, red_break["rows_by_table"])
+            display_rewrite = _display_rows(
+                req.rewrite_sql, DDL, red_break["rows_by_table"])
+        else:
+            rows_source = "first seeded hidden database"
+            display_original = _display_rows(ORIGINAL_SQL, hidden[0])
+            display_rewrite = _display_rows(req.rewrite_sql, hidden[0])
         receipt = {
             "round_id": f"judge-{seed}",
             "mode": "realtime-validator-round-dry-run-weights",
@@ -295,6 +328,10 @@ def create_app(rate_limit: int | None = None,
             "counterexample": receipt["counterexample"],
             "counterexample_pattern": (red_break["pattern"]
                                        if red_break else None),
+            "display_rows": {
+                "source": rows_source,
+                "original": display_original,
+                "rewrite": display_rewrite},
             "blue_score": receipt["blue_score"],
             "red_score": receipt["red_score"],
             "break_stake_r": receipt["break_stake_r"],

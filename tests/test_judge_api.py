@@ -28,12 +28,20 @@ def test_good_survives_buggy_broken_funded_bounty():
     assert good["saving_pct"] > 5
     assert good["red_break"] is False
     assert good["receipt"]["receipt_hash"]
+    shown = good["display_rows"]
+    assert shown["source"] == "first seeded hidden database"
+    assert shown["original"]["total"] > 0
+    assert shown["original"]["rows"] == shown["rewrite"]["rows"]
+    assert shown["original"]["total"] == shown["rewrite"]["total"]
     assert good["dry_run_weights"]["note"].startswith("dry-run")
 
     est = c.post("/judge/round",
                  json={"rewrite_sql": BUGGY_REWRITE, "bond_r": 0.5}).json()
     assert est["verdict"] == "BROKEN"
     assert est["counterexample"]
+    shown = est["display_rows"]
+    assert shown["source"] == "Red counterexample database"
+    assert shown["original"]["rows"] != shown["rewrite"]["rows"]
     assert est["bounty_payable_r"] > 0
     assert est["bounty_escrowed_r"] == 0
 
