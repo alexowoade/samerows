@@ -143,12 +143,19 @@ class RewardDebtLedger:
                 "target_key": str(target_key), "amount": float(amount)})
 
     def release_bounties(self, target_key, slash_repaid: float,
-                         per_collected: float) -> list[dict]:
+                         per_collected: float,
+                         resolve_payee=None) -> list[dict]:
         """Release escrowed bounties against actual slash repayment.
 
         Total released across all pending bounties on this target is
         capped at per_collected x slash_repaid, oldest first. Returns
-        [{red_key, red_uid, amount}] actually released.
+        [{red_key, red_uid, payee_uid, amount}] actually released.
+
+        resolve_payee(entry) -> uid | None is consulted BEFORE an
+        entry leaves escrow: None keeps the entry pending in full
+        and consumes no budget, so an escrow whose earning coldkey
+        currently owns no known UID is neither paid to a reassigned
+        UID's new owner nor destroyed.
         """
         budget = per_collected * max(0.0, slash_repaid)
         released = []
@@ -157,10 +164,16 @@ class RewardDebtLedger:
             if str(entry["target_key"]) != str(target_key) or budget <= 0:
                 still_pending.append(entry)
                 continue
+            payee_uid = (resolve_payee(entry) if resolve_payee
+                         else entry["red_uid"])
+            if payee_uid is None:
+                still_pending.append(entry)
+                continue
             pay = min(entry["amount"], budget)
             budget -= pay
             released.append({"red_key": entry["red_key"],
                              "red_uid": entry["red_uid"],
+                             "payee_uid": int(payee_uid),
                              "red_coldkey": entry.get("red_coldkey", ""),
                              "amount": pay})
             if entry["amount"] - pay > 1e-12:

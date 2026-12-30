@@ -156,12 +156,17 @@ def main() -> int:
 
     blue_miners = _parse_miners(args.blue)
     red_miners = _parse_miners(args.red)
+    uid_coldkeys = None
     block_hash = args.block_hash or None
     block_hash_provider = None
     if args.discover:
         reader = LiveChainReader(network=cfg["network"],
                                  netuid=cfg["netuid"])
         discovered_all = reader.miners()
+        # Full metagraph ownership, including UIDs with no endpoint
+        # and no submission this round (escrow payee resolution).
+        uid_coldkeys = {m.uid: m.coldkey for m in discovered_all
+                        if m.coldkey}
         discovered = [m for m in discovered_all if m.endpoint]
         # CLI miners keep their endpoint but inherit metagraph
         # hotkey/coldkey identity for debt and binding.
@@ -266,7 +271,8 @@ def main() -> int:
         args.round_id, original_sql, ddl, allowed_tables,
         blue_miners, red_miners, block_hash=block_hash,
         hidden_database_factory=hidden_database_factory,
-        block_hash_provider=block_hash_provider)
+        block_hash_provider=block_hash_provider,
+        uid_coldkeys=uid_coldkeys)
     print(json.dumps(receipt, indent=2, default=str))
     return 0
 

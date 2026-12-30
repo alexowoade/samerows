@@ -84,8 +84,11 @@ def test_escrowed_bounty_released_only_on_real_repayment():
     assert r.adjusted_red[9] == 0.0 and ledger.pending_bounties
     # Target coldkey earns honestly later: earnings repay slash debt,
     # releasing escrow at 0.8 x repaid, credited to the Red UID.
+    # Validator supplies metagraph ownership: UID 9 still ckR, so
+    # the absent Red's escrow releases to UID 9 (issue #1 fix).
     r2 = _round([BlueSubmission(2, GOOD_REWRITE, 1, coldkey="ckB")],
-                [], ledger=ledger)
+                [], ledger=ledger,
+                uid_coldkeys={2: "ckB", 9: "ckR"})
     assert r2.adjusted_red[9] > 0
     assert r2.adjusted_red[9] <= 0.8 * abs(r.blue_scores[2]) + 1e-9
 

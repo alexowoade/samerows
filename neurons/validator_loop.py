@@ -211,6 +211,7 @@ class ValidatorLoop:
                   histograms: dict | list | None = None,
                   hidden_database_factory=None,
                   task_id: str = "",
+                  uid_coldkeys: dict[int, str] | None = None,
                   ) -> dict:
         pin_error = duckdb_pin_error()
         if pin_error:
@@ -404,6 +405,14 @@ class ValidatorLoop:
         }
         standing_best_before = copy.deepcopy(
             self.standing_best_by_task.get(task_id))
+        # Current UID ownership for escrow release: caller-supplied
+        # metagraph map (all UIDs) wins; otherwise every miner the
+        # loop was given. An absent escrow earner not in the map
+        # stays pending rather than paying a reassigned UID.
+        if uid_coldkeys is None:
+            uid_coldkeys = {m.uid: m.coldkey
+                            for m in blue_miners + red_miners
+                            if m.coldkey}
         result = score_round(
             original_sql, ddl, databases, blues, reds, allowed_tables,
             standing_best=self.standing_best_by_task.get(task_id),
@@ -411,7 +420,8 @@ class ValidatorLoop:
             standing_screener=(find_counterexample
                                if self.screen_standing_best else None),
             non_reveal_penalties=penalties,
-            non_reveal_penalty_coldkeys=penalty_coldkeys)
+            non_reveal_penalty_coldkeys=penalty_coldkeys,
+            uid_coldkeys=uid_coldkeys)
         if result.new_standing_best is not None:
             self.standing_best_by_task[task_id] = result.new_standing_best
             self.standing_best_work = result.new_standing_best_work
@@ -472,6 +482,8 @@ class ValidatorLoop:
                 str(k): v for k, v in penalties.items()},
             "non_reveal_penalty_coldkeys": {
                 str(k): v for k, v in penalty_coldkeys.items()},
+            "uid_coldkeys": {str(k): v for k, v in
+                             sorted(uid_coldkeys.items())},
             "receipts": result.receipts,
             "blue_scores": {str(k): v for k, v in result.blue_scores.items()},
             "red_scores": {str(k): v for k, v in result.red_scores.items()},

@@ -317,6 +317,7 @@ def score_round(
     task_id: str = "",
     standing_best: dict | None = None,
     standing_screener=None,
+    uid_coldkeys: dict[int, str] | None = None,
 ) -> RoundResult:
     """Score one round.
 
@@ -327,6 +328,13 @@ def score_round(
     standing_best_work (bare number, legacy) is accepted for API
     compatibility but deliberately NOT used as a baseline: without
     the SQL there is nothing honest to rerun.
+
+    uid_coldkeys is the validator's metagraph uid -> coldkey map for
+    ALL registered UIDs, not just this round's submitters. Escrowed
+    bounties are released only to a UID currently owned by the
+    coldkey that earned them; when that coldkey's current UID is
+    unknown (absent Red, no map entry) the escrow stays pending
+    instead of crediting whoever now holds the old UID.
     """
     if not task_id:
         task_id = hashlib.sha256(
@@ -387,40 +395,11 @@ def score_round(
         receipt["provisional_reward"] = saving
         result.receipts.append(receipt)
 
-    # Cosmetic-variant sharing: canonical-hash dedup collapses exact
-    # clones, but +0 / ELSE NULL variants hash differently and each
-    # earned in full under separate coldkeys. Rewrites with near-equal
-    # logical work now split at most the best saving in their band,
-    # so farming variants cannot multiply the round reward. Genuinely
-    # different work levels are in different bands and unaffected.
-    earning = sorted((uid for uid, p in provisional.items() if p > 0),
-                     key=lambda u: blue_work.get(u, 0))
-    clusters: list[list[int]] = []
-    for uid in earning:
-        work = blue_work.get(uid, 0)
-        if clusters:
-            anchor = blue_work.get(clusters[-1][0], 0)
-            if anchor and abs(work - anchor) <= NEAR_EQUAL_WORK_BAND * anchor:
-                clusters[-1].append(uid)
-                continue
-        clusters.append([uid])
-    for cluster in clusters:
-        if len(cluster) < 2:
-            continue
-        total = sum(provisional[u] for u in cluster)
-        cap = max(provisional[u] for u in cluster)
-        if total > cap > 0:
-            scale = cap / total
-            for uid in cluster:
-                provisional[uid] *= scale
-            for receipt in result.receipts:
-                if receipt.get("role") == "blue" \
-                        and receipt.get("uid") in cluster \
-                        and "provisional_reward" in receipt:
-                    receipt["provisional_reward"] = provisional[
-                        receipt["uid"]]
-                    receipt["near_equal_work_share"] = scale
-
+    # Cosmetic-variant sharing runs AFTER Red breaks are known
+    # (below): clustering first let a broken near-equal neighbour
+    # halve a surviving honest Blue's reward and its own slash.
+    # Broken Blues keep pre-cluster provisional as break stake;
+    # only unbroken Blues share a near-equal band.
     broken: set[int] = set()
     broken_stake: dict[int, float] = {}
     bounty_events: list[dict] = []  # {red_uid, target_uid, nominal, receipt}
@@ -458,26 +437,74 @@ def score_round(
             # capped at 0.8 x slash actually collected below.
             stake = break_stake(provisional.get(target.uid, 0.0))
             broken_stake[target.uid] = stake
-            total_blue = sum(provisional.values())
-            bounty = scaled_red_bounty(stake, total_blue)
             receipt["blue_provisional"] = provisional.get(target.uid, 0.0)
             receipt["break_stake"] = stake
             receipt["slash_nominal"] = SLASH_FACTOR * stake
-            receipt["blue_provisional_total"] = total_blue
-            receipt["bounty_scale"] = 1.0 / max(1.0, total_blue)
-            if red.coldkey and earning_coldkeys.get(red.coldkey, red.uid) != red.uid:
+            capped = bool(red.coldkey and earning_coldkeys.get(
+                red.coldkey, red.uid) != red.uid)
+            if capped:
                 receipt["reason"] = "coldkey_cap_one_earning_hotkey"
-                bounty = 0.0
             elif red.coldkey:
                 earning_coldkeys[red.coldkey] = red.uid
-            result.red_scores[red.uid] = result.red_scores.get(red.uid, 0.0) + bounty
-            receipt["bounty"] = bounty
             receipt["target_uid"] = target.uid
+            # Nominal bounty is computed after survivor clustering
+            # below, when total Blue provisional is final.
             bounty_events.append({"red_uid": red.uid,
                                   "target_uid": target.uid,
-                                  "nominal": bounty,
+                                  "stake": stake,
+                                  "capped": capped,
                                   "receipt": receipt})
         result.receipts.append(receipt)
+
+    # Cosmetic-variant sharing over UNBROKEN Blues only: canonical
+    # dedup collapses exact clones, but +0 / ELSE NULL variants hash
+    # differently and each earned in full under separate coldkeys.
+    # Near-equal-work survivors split at most the best saving in
+    # their band. A broken neighbour is excluded, so it cannot
+    # dilute a survivor; its stake/slash stay at pre-cluster
+    # provisional (peer audit issue #1, finding 1).
+    earning = sorted((uid for uid, p in provisional.items()
+                      if p > 0 and uid not in broken),
+                     key=lambda u: blue_work.get(u, 0))
+    clusters: list[list[int]] = []
+    for uid in earning:
+        work = blue_work.get(uid, 0)
+        if clusters:
+            anchor = blue_work.get(clusters[-1][0], 0)
+            if anchor and abs(work - anchor) <= NEAR_EQUAL_WORK_BAND * anchor:
+                clusters[-1].append(uid)
+                continue
+        clusters.append([uid])
+    for cluster in clusters:
+        if len(cluster) < 2:
+            continue
+        total = sum(provisional[u] for u in cluster)
+        cap = max(provisional[u] for u in cluster)
+        if total > cap > 0:
+            scale = cap / total
+            for uid in cluster:
+                provisional[uid] *= scale
+            for receipt in result.receipts:
+                if receipt.get("role") == "blue" \
+                        and receipt.get("uid") in cluster \
+                        and "provisional_reward" in receipt:
+                    receipt["provisional_reward"] = provisional[
+                        receipt["uid"]]
+                    receipt["near_equal_work_share"] = scale
+
+    # Nominal bounties now that provisional is final: survivors at
+    # cluster-shared values, broken Blues at pre-cluster stake.
+    total_blue = sum(provisional.values())
+    for event in bounty_events:
+        bounty = 0.0 if event["capped"] else scaled_red_bounty(
+            event["stake"], total_blue)
+        event["nominal"] = bounty
+        receipt = event["receipt"]
+        receipt["blue_provisional_total"] = total_blue
+        receipt["bounty_scale"] = 1.0 / max(1.0, total_blue)
+        receipt["bounty"] = bounty
+        result.red_scores[event["red_uid"]] = (
+            result.red_scores.get(event["red_uid"], 0.0) + bounty)
 
     for uid, reward in provisional.items():
         result.blue_scores[uid] = (
@@ -544,6 +571,11 @@ def score_round(
     for sub in list(blues) + list(reds):
         if sub.coldkey:
             coldkey_of[sub.uid] = sub.coldkey
+    # Metagraph map is authoritative for current UID ownership and
+    # covers UIDs that submitted nothing this round.
+    for uid, coldkey in (uid_coldkeys or {}).items():
+        if coldkey:
+            coldkey_of[int(uid)] = str(coldkey)
     for uid, coldkey in (non_reveal_penalty_coldkeys or {}).items():
         if coldkey:
             coldkey_of.setdefault(uid, coldkey)
@@ -602,6 +634,24 @@ def score_round(
 
     released_credits: dict[int, float] = {}
 
+    def _escrow_payee(entry: dict) -> int | None:
+        """Current UID of the coldkey that earned an escrow, or None.
+
+        None keeps the escrow pending: the earning coldkey is not
+        known to own any UID this round (absent Red with no
+        metagraph entry, or UID reassigned and earner gone).
+        Legacy entries with no recorded coldkey keep the old
+        behaviour of crediting the recorded Red UID.
+        """
+        escrow_ck = entry.get("red_coldkey") or ""
+        if not escrow_ck:
+            return int(entry["red_uid"])
+        if coldkey_of.get(int(entry["red_uid"])) == escrow_ck:
+            return int(entry["red_uid"])
+        owners = [uid for uid, ck in coldkey_of.items()
+                  if ck == escrow_ck]
+        return min(owners) if owners else None
+
     def release_against_repayment(target_key: str, repaid: float):
         """Escrowed bounties on target_key, funded by real repayment.
 
@@ -618,20 +668,20 @@ def score_round(
             if amount <= 0:
                 continue
             for rel in active_ledger.release_bounties(
-                    key, amount, BOUNTY_PER_COLLECTED_SLASH):
-                # UID reassignment guard: an escrowed bounty belongs
-                # to the coldkey that earned it. If that UID now maps
-                # to a different coldkey, do not credit the new owner.
-                escrow_ck = rel.get("red_coldkey") or ""
-                current_ck = coldkey_of.get(rel["red_uid"], "")
-                if escrow_ck and current_ck and escrow_ck != current_ck:
-                    continue
+                    key, amount, BOUNTY_PER_COLLECTED_SLASH,
+                    resolve_payee=_escrow_payee):
+                # Payee was resolved before removal from escrow:
+                # the UID currently owned by the earning coldkey.
+                # Unknown/reassigned-away escrows stay pending in
+                # the ledger, never credited to a new UID owner
+                # and never silently destroyed (issue #1, finding 2).
+                payee_uid = rel["payee_uid"]
                 red_key = rel["red_key"]
                 debt_before = active_ledger.debt.get(red_key, 0.0)
                 adjusted = active_ledger.apply(
                     {red_key: rel["amount"]})[red_key]
-                released_credits[rel["red_uid"]] = (
-                    released_credits.get(rel["red_uid"], 0.0) + adjusted)
+                released_credits[payee_uid] = (
+                    released_credits.get(payee_uid, 0.0) + adjusted)
                 repaid_here = debt_before - active_ledger.debt.get(
                     red_key, 0.0)
                 if repaid_here > 0:

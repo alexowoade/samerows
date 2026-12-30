@@ -140,7 +140,8 @@ def test_escrowed_floor_bounty_released_on_real_repayment():
     r2 = score_round(
         ORIGINAL_SQL, DDL, HIDDEN_DATABASES,
         [BlueSubmission(1, GOOD_REWRITE, 1, coldkey="est")],
-        [], ALLOWED_TABLES, ledger=ledger)
+        [], ALLOWED_TABLES, ledger=ledger,
+        uid_coldkeys={1: "est", 2: "red"})
     assert r2.adjusted_red[2] == pytest.approx(0.02)
 
 

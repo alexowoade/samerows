@@ -306,7 +306,11 @@ def _reexecute(receipt: dict, *, task_name=None, task_seed=0,
             task_id=receipt.get("task_id") or "",
             ledger=ledger,
             non_reveal_penalties=penalties or None,
-            non_reveal_penalty_coldkeys=penalty_coldkeys or None)
+            non_reveal_penalty_coldkeys=penalty_coldkeys or None,
+            uid_coldkeys=({int(k): v for k, v in
+                           receipt["uid_coldkeys"].items()}
+                          if isinstance(receipt.get("uid_coldkeys"),
+                                        dict) else None))
     except Exception as exc:
         return _check("reexecution", "fail",
                       f"score_round raised during re-execution: {exc}"
