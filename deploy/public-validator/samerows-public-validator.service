@@ -1,0 +1,17 @@
+[Unit]
+Description=SameRows public dry-run validator round (no wallet, no chain signing)
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+User=samerows
+WorkingDirectory=/opt/samerows
+Environment=SAMEROWS_DRY_RUN=true
+Environment=SAMEROWS_PINNED_DUCKDB_VERSION=2.0.1
+ExecStart=/opt/samerows/.venv/bin/python scripts/public_validator.py --state-dir /opt/samerows/public-validator --blue 1@http://127.0.0.1:8091 --red 2@http://127.0.0.1:8092
+MemoryMax=512M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/samerows/public-validator

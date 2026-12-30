@@ -1,0 +1,8 @@
+[Unit]
+Description=SameRows public dry-run round every 6 hours
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=6h
+Persistent=true
+[Install]
+WantedBy=timers.target
