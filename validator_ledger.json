@@ -115,12 +115,31 @@
       "key": "ck:5G6yRN5idGqPnmJK1QK3qGd8AxHYwGN2j3XuMwzvVWTFaob8",
       "score": 0.004670890133499961,
       "seq": 14
+    },
+    {
+      "adjusted": 0.05426409903713893,
+      "debt_after": 0.0,
+      "key": "ck:5CYB8MtwzvZjYYBD7MnkzNeECRHQEN8N8o5eSxc56LNnV7QR",
+      "score": 0.05426409903713893,
+      "seq": 15
+    },
+    {
+      "adjusted": 0.0,
+      "amount": 0.027132049518569464,
+      "debt_after": 0.0,
+      "event": "withhold",
+      "holdback_after": 0.027132049518569464,
+      "key": "ck:5CYB8MtwzvZjYYBD7MnkzNeECRHQEN8N8o5eSxc56LNnV7QR",
+      "score": 0.0,
+      "seq": 16
     }
   ],
   "debt": {
     "ck:5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq": 0.01916138733312505
   },
-  "holdback": {},
+  "holdback": {
+    "ck:5CYB8MtwzvZjYYBD7MnkzNeECRHQEN8N8o5eSxc56LNnV7QR": 0.027132049518569464
+  },
   "pending_bounties": [
     {
       "amount": 0.015329109866500042,

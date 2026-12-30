@@ -1,8 +1,9 @@
 {
   "clean_rounds_by_coldkey": {
+    "5CYB8MtwzvZjYYBD7MnkzNeECRHQEN8N8o5eSxc56LNnV7QR": 1,
     "5EPPCH5hED85eb4LdgxTNyNo4KK8CX68iyt5DcPuhns4jsZq": 0
   },
-  "prev_receipt_hash": "b84b7750a61e8b8ccab25aa776a990530025ae2e3bf9f0ccddecd3e9fc97e72e",
+  "prev_receipt_hash": "b1cf8d5215e8570229d3a19ee9182388ef072d4808028f897eaa4445d942bcf8",
   "standing_best_by_task": {
     "2527a4552c248761": {
       "sql": "SELECT c.region, _agg.paid_total AS paid_total, COALESCE(_agg.order_count, 0) AS order_count FROM customers AS c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN o.status = 'paid' THEN o.amount END) AS paid_total, COUNT(*) AS order_count FROM orders AS o GROUP BY customer_id) AS _agg ON _agg.customer_id = c.id",
@@ -13,6 +14,11 @@
       "sql": "SELECT c.region, _agg.paid_total AS paid_total, COALESCE(_agg.order_count, 0) AS order_count FROM customers AS c LEFT JOIN (SELECT customer_id, SUM(CASE WHEN o.status = 'paid' THEN o.amount END) AS paid_total, COUNT(*) AS order_count FROM orders AS o GROUP BY customer_id) AS _agg ON _agg.customer_id = c.id",
       "task_id": "c746921fb58d7006",
       "work": 1756
+    },
+    "f7dbc994e03c8be6": {
+      "sql": "SELECT s.territory_9l0z, _agg.completed_value_fgpl AS completed_value_fgpl, COALESCE(_agg.sale_count_ab0t, 0) AS sale_count_ab0t FROM storefront_clients_g1y8 AS s LEFT JOIN (SELECT buyer_ref_wizz, SUM(CASE WHEN p.sale_state_9cv1 = 'completed' THEN p.total_value_8gog END) AS completed_value_fgpl, COUNT(*) AS sale_count_ab0t FROM purchases_j4yw AS p GROUP BY buyer_ref_wizz) AS _agg ON _agg.buyer_ref_wizz = s.buyer_ref_wizz",
+      "task_id": "f7dbc994e03c8be6",
+      "work": 6650
     }
   }
 }
