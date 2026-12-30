@@ -211,6 +211,12 @@
       Weights are capped, the remainder burns to UID 0, and every round
       issues a hash-chained receipt signed by the validator hotkey.</p></div>
   </div>
+  <p class="lede"><strong>Baseline earns nothing.</strong> The original
+  query, and later the standing best surviving rewrite, is the free bar.
+  Echo it, save under the 5% floor, or replay the standing best, and the
+  score is exactly 0. Only marginal gain past the baseline is paid,
+  copies split one capped saving, and unearned weight burns to UID 0
+  instead of inflating a winner.</p>
 </section>
 
 <section>
@@ -351,11 +357,14 @@
     <tr><td class="mono">not_in_to_not_exists_billing</td><td class="num">1675</td><td class="num">1118</td><td class="num">33.3%</td><td>miner transform</td></tr>
     <tr><td class="mono">window_rank_vs_correlated_count</td><td class="num">101171</td><td class="num">40200</td><td class="num good">60.3%</td><td>handwritten</td></tr>
   </table></div>
-  <p class="small"><span class="warn">Honest limit:</span> logical work is a
-  DuckDB metric. Whether it tracks Postgres buffer traffic is
-  <strong>not yet measured</strong>; <span class="mono">scripts/postgres_parity.py</span>
-  and <span class="mono">docs/WAREHOUSE_PARITY.md</span> in the repo hold the
-  exact command and say so plainly. No correlation is claimed.</p>
+  <p class="small"><span class="warn">Measured, with limits:</span> logical
+  work is a DuckDB metric. Against real Postgres 16.2 on 30 Dec 2026
+  (small seed, TEMP tables, median of 5 runs, 20 queries) it ranked
+  queries like Postgres itself: Spearman rho <strong>0.822</strong> vs
+  buffer blocks and <strong>0.959</strong> vs execution time, rows
+  identical in 10/10 pairs. One run at small scale, not a warehouse
+  cost guarantee. Full output: <span class="mono">docs/WAREHOUSE_PARITY.md</span>;
+  rerun it with <span class="mono">scripts/postgres_parity.py</span>.</p>
 </section>
 
 <section>
@@ -413,6 +422,12 @@
     <button type="button" id="exampleBtn">Load synthetic example</button>
   </div>
   <div class="result" id="verifyResult" role="status"></div>
+  <p class="small">Independent rescorer: run
+  <span class="mono">scripts/rescore_round.py receipts/round_live013.json</span>
+  to re-execute a published round yourself, no wallet or keys, and emit a
+  hash-sealed attestation. Builder check 30 Dec 2026: live013 agree, all
+  score and weight diffs exactly 0. See
+  <span class="mono">docs/INDEPENDENT_RESCORER.md</span>.</p>
   <p class="small">The synthetic example is invented for testing this
   verifier; it is not a real round and its weights are illustrative. Change
   any digit in it and the check must fail.</p>

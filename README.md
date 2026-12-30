@@ -19,6 +19,26 @@ remainder is escrowed until the target coldkey repays slash debt from
 later earnings. Attacking your own rewrite through a second coldkey
 therefore collects nothing from a fresh Blue.
 
+## Baseline earns nothing
+
+SameRows pays only for marginal gain over the baseline, never for
+the baseline itself. The baseline is the original query, or the
+standing best surviving rewrite once one exists, whichever does
+less work. A Blue score is the saving fraction
+`R = max(0, (B - W) / B)` against baseline work `B`, paid only at
+or past a 5% floor:
+
+- Echo the original query: saving 0, score exactly 0.
+- Save under 5%: score exactly 0, however correct the rows are.
+- Replay the standing best rewrite: it is the baseline now, so
+  saving 0, score exactly 0. The ratchet only moves down.
+- Copies and padded copies split one capped saving between them;
+  the task pays its best saving once, never once per wallet.
+
+Unearned weight is not redistributed to inflate a winner; it
+burns to UID 0. That is the SunBar-style rule applied to SQL:
+beat the free baseline by a real margin, or earn nothing.
+
 ## Differentiation
 
 SameRows competes on the query text itself and adds an adversarial Red
@@ -66,7 +86,7 @@ run separately from the operator PC. Verify in one command:
 | Bond | Holdback is a ledger entry; no bonded tokens moved; escrow contract compiled, undeployed |
 | Equivalence | Adversarially tested + Red-defended, not a formal proof |
 | Judge test | Live mechanism, dry-run weights, no chain write per click |
-| Postgres parity | Script exists, not measured against a real database yet |
+| Postgres parity | Measured 30 Dec 2026, one small-seed run: rho 0.822 vs buffer blocks, 0.959 vs time (docs/WAREHOUSE_PARITY.md) |
 
 ## Anti-gaming, quantified (computed live, DuckDB 2.0.1)
 
@@ -252,9 +272,17 @@ as a CI gate, not part of the subnet.
   network test).
 - Escrow compiled clean with solc 0.8.24, NOT deployed; deployment
   runbook in contracts/README.md (btcli evm abi first, chain 945).
-- Postgres cost-parity script (`scripts/postgres_parity.py`) is
-  honest not-yet-measured until run against a real database:
-  docs/WAREHOUSE_PARITY.md. Proof explorer in `site/` deployed
+- Postgres cost parity measured 30 Dec 2026 against real
+  Postgres 16.2 (embedded, small seed, TEMP tables): Spearman
+  rho 0.822 vs buffer blocks, 0.959 vs execution time, 20
+  queries, rows identical in 10/10 pairs. One run, not a
+  warehouse cost guarantee: docs/WAREHOUSE_PARITY.md.
+- Independent rescorer (`scripts/rescore_round.py`): a second
+  validator or any outsider re-executes a published receipt and
+  emits a hash-sealed attestation, no wallet or keys. Builder
+  check 30 Dec 2026: live013 agree (all L1 diffs 0), live011
+  inconclusive across the DuckDB 1.4.1 to 2.0.1 version gap.
+  docs/INDEPENDENT_RESCORER.md. Proof explorer in `site/` deployed
   at https://samerows.pages.dev (captured numbers labelled,
   realtime judge test, in-browser receipt-hash verify, 1-row
   Red break stepper).

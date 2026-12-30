@@ -26,6 +26,15 @@ schema DDL, statistics and SQL leave the customer boundary, never row data.
 5. **Settle.** Weights are set from final scores. Broken Blues carry
    reward debt into future rounds.
 
+## Baseline earns nothing
+
+The baseline (original query, or standing best surviving rewrite
+once one exists) is the free bar. It earns nothing, and neither
+does matching it: echo, under-floor saving and standing-best
+replay all score exactly zero. Only marginal gain past the
+baseline is paid, copies split one capped saving, and unearned
+weight burns to UID 0 instead of inflating whoever showed up.
+
 ## Scoring math
 
 For a valid, non-duplicate Blue rewrite with logical work `W` against

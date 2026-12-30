@@ -151,6 +151,7 @@ def test_parity_script_source_measures_what_it_claims():
     assert "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)" in src
     assert "Shared Hit Blocks" in src
     assert "Shared Read Blocks" in src
+    assert "Local Hit Blocks" in src  # TEMP tables report Local
     assert "Execution Time" in src
     assert "DATABASE_URL" in src
     assert "import psycopg" in src
@@ -172,15 +173,17 @@ def test_parity_spearman_math():
     assert parity.spearman([1, 2], [1, 2]) is None
 
 
-def test_warehouse_parity_doc_says_not_yet_measured():
-    assert "NOT YET MEASURED" in PARITY_DOC
-    assert "No correlation number exists yet" in PARITY_DOC
+def test_warehouse_parity_doc_records_measured_run():
+    assert "MEASURED 30 Dec 2026" in PARITY_DOC
+    assert "0.822" in PARITY_DOC and "0.959" in PARITY_DOC
+    assert "PostgreSQL 16.2" in PARITY_DOC
     assert "scripts/postgres_parity.py" in PARITY_DOC
     assert 'pip install "psycopg[binary]"' in PARITY_DOC
     assert "DATABASE_URL=" in PARITY_DOC
-    # no invented rho value anywhere in the doc
-    assert not re.search(r"rho\s*[:=]\s*-?\d", PARITY_DOC)
-    assert not re.search(r"correlation of \d", PARITY_DOC)
+    # limits stay attached to the numbers
+    assert "not a" in PARITY_DOC and "warehouse cost guarantee" in PARITY_DOC
+    assert "not_in_to_not_exists_billing" in PARITY_DOC
+
 
 
 # --- static proof site ---------------------------------------------------

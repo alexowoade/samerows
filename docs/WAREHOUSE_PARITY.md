@@ -1,14 +1,35 @@
 # Warehouse parity: does logical work track Postgres?
 
-## Status: NOT YET MEASURED
+## Status: MEASURED 30 Dec 2026, one run, small seed
 
-As of 20 Dec 2026 this has **not been measured**. The build
-environment had no Postgres server and no `psycopg` driver, so
-`scripts/postgres_parity.py` exits `2` there with an honest
-"NOT MEASURED" message. **No correlation number exists yet, and
-none is claimed anywhere in this repo.** Any Spearman rho quoted
-for SameRows before a real run of the command below would be
-fabricated.
+Measured 30 Dec 2026 against a real Postgres 16.2 server
+(embedded `pgserver` build, x86_64 Linux, local socket) with
+psycopg 3.3.11 and DuckDB logical work measured in the same run
+under pinned DuckDB 2.0.1. Full output is recorded below.
+
+- Spearman rho, DuckDB logical work vs Postgres buffer blocks
+  (shared+local hit+read): **0.822**
+- Spearman rho, DuckDB logical work vs Postgres execution time
+  (median of 5 runs): **0.959**
+- 20 queries (10 original/rewrite pairs); every rewrite returned
+  identical rows to its original on the Postgres seed.
+- Rewrite buffer blocks were less than or equal to the original
+  in 10/10 pairs (strictly less in 4/10; small tables saturate
+  at the same page count). Rewrite median execution time was
+  lower in 9/10 pairs; `not_in_to_not_exists_billing` was slower
+  on Postgres (0.148 ms vs 0.118 ms) despite 33.3% less DuckDB
+  logical work, and stays in the table.
+
+Honest limits: one run, one small seed scale (customers 200 /
+orders 5000 and peers), TEMP tables, warm cache, no production
+indexes/statistics/concurrency, embedded Postgres not a managed
+warehouse. This supports "logical work ranks these queries like
+Postgres buffer traffic and time on this workload". It is not a
+warehouse cost guarantee, and Snowflake/BigQuery remain
+unmeasured. Before this run the script had never been measured;
+an earlier version also counted only Shared buffers, which read
+zero for TEMP tables (they report Local buffers). The script now
+counts Shared + Local.
 
 ## The question
 
@@ -20,8 +41,9 @@ The parity check runs the exact original/rewrite pairs from
 `scripts/benchmark.py` (10 tasks, 3 schemas) on Postgres and
 correlates DuckDB logical work against:
 
-- shared blocks touched: root plan node
-  `Shared Hit Blocks + Shared Read Blocks` from
+- buffer blocks touched: root plan node Shared + Local
+  Hit/Read Blocks (TEMP tables report Local, permanent tables
+  Shared; both counted) from
   `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`, and
 - execution time: `Execution Time` in ms, median of 3 runs.
 
@@ -67,7 +89,7 @@ seeds, then `ANALYZE`d. Same scales means the comparison is
 about the metric, not about bigger data; it also means buffer
 counts will be small and cache-warm after the first run.
 
-## How to read the result, once it exists
+## How to read the result
 
 - A high rho (say > 0.8) against shared blocks would support the
   claim "logical work ranks these queries like Postgres buffer
@@ -86,9 +108,38 @@ counts will be small and cache-warm after the first run.
   `in_to_exists_billing` 6979 -> 6979); ties are handled by
   average ranks and are part of the honest picture, not removed.
 
-## What to record after a real run
+## Recorded run, 30 Dec 2026
 
-Paste the full script output (per-query lines, both rhos, point
-count, DuckDB work source line) into this file with the date,
-Postgres version (`SELECT version();`), and where it ran, and
-change the status line above. Until then: not measured.
+PostgreSQL 16.2 on x86_64-pc-linux-gnu (embedded pgserver),
+psycopg 3.3.11, `--runs 5`, DuckDB logical work measured in run
+(DuckDB 2.0.1). Exit code 0, no row mismatches.
+
+```text
+correlated_subquery_decorrelation original: logical_work=26735 buffer_blocks=12802 exec_ms_median=127.018
+correlated_subquery_decorrelation rewrite: logical_work=16000 buffer_blocks=34 exec_ms_median=1.811
+redundant_self_join_elimination original: logical_work=410210 buffer_blocks=66 exec_ms_median=129.170
+redundant_self_join_elimination rewrite: logical_work=20210 buffer_blocks=34 exec_ms_median=2.262
+union_all_branch_merge original: logical_work=25430 buffer_blocks=68 exec_ms_median=2.966
+union_all_branch_merge rewrite: logical_work=25220 buffer_blocks=34 exec_ms_median=2.947
+preaggregation_before_join original: logical_work=10211 buffer_blocks=34 exec_ms_median=1.169
+preaggregation_before_join rewrite: logical_work=9549 buffer_blocks=34 exec_ms_median=1.040
+having_to_where_pushdown original: logical_work=532 buffer_blocks=2 exec_ms_median=0.055
+having_to_where_pushdown rewrite: logical_work=532 buffer_blocks=2 exec_ms_median=0.054
+or_equalities_to_in original: logical_work=30210 buffer_blocks=34 exec_ms_median=2.426
+or_equalities_to_in rewrite: logical_work=26215 buffer_blocks=34 exec_ms_median=1.849
+distinct_removal_with_group_by original: logical_work=630 buffer_blocks=2 exec_ms_median=0.062
+distinct_removal_with_group_by rewrite: logical_work=610 buffer_blocks=2 exec_ms_median=0.065
+in_to_exists_billing original: logical_work=6979 buffer_blocks=42 exec_ms_median=1.564
+in_to_exists_billing rewrite: logical_work=6979 buffer_blocks=42 exec_ms_median=1.560
+not_in_to_not_exists_billing original: logical_work=1675 buffer_blocks=3 exec_ms_median=0.118
+not_in_to_not_exists_billing rewrite: logical_work=1118 buffer_blocks=3 exec_ms_median=0.148
+window_rank_vs_correlated_count original: logical_work=101171 buffer_blocks=352046 exec_ms_median=4339.099
+window_rank_vs_correlated_count rewrite: logical_work=40200 buffer_blocks=46 exec_ms_median=9.462
+points: 20 queries (10 original/rewrite pairs)
+Spearman rho, DuckDB logical work vs Postgres buffer blocks (shared+local hit+read): 0.8218885174472285
+Spearman rho, DuckDB logical work vs Postgres execution time: 0.9593527213146685
+```
+
+Rerun the command above against your own Postgres and compare;
+a different scale, cold cache or real indexes will move these
+numbers, and that movement is the honest next measurement.

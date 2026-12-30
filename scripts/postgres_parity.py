@@ -8,8 +8,10 @@ original/rewrite pairs as scripts/benchmark.py on Postgres with
 EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) and reports the Spearman
 rank correlation between DuckDB logical work and, per query:
 
-  * shared blocks touched (root plan node's
-    "Shared Hit Blocks" + "Shared Read Blocks"), and
+  * buffer blocks touched (root plan node's Shared + Local
+    Hit/Read Blocks; TEMP tables report Local buffers and
+    permanent tables Shared, so both are counted and neither
+    reads as zero), and
   * execution time ("Execution Time", ms, median of --runs runs).
 
 It also checks original and rewrite return identical rows on the
@@ -182,8 +184,9 @@ def explain(cur, sql):
     root = plan[0]["Plan"]
     # Root node buffer counts are cumulative for the whole query;
     # summing child nodes would double-count.
-    blocks = (root.get("Shared Hit Blocks", 0)
-              + root.get("Shared Read Blocks", 0))
+    blocks = sum(root.get(k, 0) for k in (
+        "Shared Hit Blocks", "Shared Read Blocks",
+        "Local Hit Blocks", "Local Read Blocks"))
     return blocks, float(plan[0]["Execution Time"])
 
 
@@ -272,7 +275,7 @@ def main(argv=None) -> int:
                         points.append((f"{name}:{label}", logical,
                                        blocks, ms))
                         print(f"{name} {label}: logical_work={logical} "
-                              f"shared_blocks={blocks} "
+                              f"buffer_blocks={blocks} "
                               f"exec_ms_median={ms:.3f}")
             conn.rollback()  # TEMP tables only; leave no trace
     except Exception as exc:
@@ -293,7 +296,7 @@ def main(argv=None) -> int:
     print(f"points: {len(points)} queries "
           f"({len(points) // 2} original/rewrite pairs)")
     print(f"Spearman rho, DuckDB logical work vs Postgres "
-          f"shared_blks_hit+read: {rho_blocks}")
+          f"buffer blocks (shared+local hit+read): {rho_blocks}")
     print(f"Spearman rho, DuckDB logical work vs Postgres "
           f"execution time: {rho_ms}")
     print("Interpretation limits: one small seed scale, warm cache "

@@ -91,7 +91,9 @@ the Red market. It is not a formal proof for general SQL. DuckDB logical
 work is a cost proxy; warehouse dialect transfer needs per-dialect
 validation before production use. Continuous unattended rounds against
 public miner endpoints are not running continuously yet; escrow compiled clean but undeployed pending ABI confirmation;
-Postgres parity not yet measured. Live008 Red payment was a staged
+Postgres parity measured once at small seed scale 30 Dec 2026
+(rho 0.822 vs buffer blocks, 0.959 vs time; docs/WAREHOUSE_PARITY.md),
+production scale unmeasured. Live008 Red payment was a staged
 buggy Blue, labelled staged, not an organic third-party break.
 Realtime judge weights are dry-run only; chain weights were set
 from the operator PC. DuckDB 2.0.1 (EC2/CI) and 1.4.1 (operator

@@ -37,6 +37,10 @@ opinion, to decide.
 - Slash 0.5S, bounty 0.4S, stake S = max(R, 0.05).
 - Bounty payable only from slash actually collected, capped at
   0.8 x slash collected. A fresh Blue funds no bounty.
+- Baseline earns nothing: echo, under-5% saving, and replaying
+  the standing best rewrite all earn exactly 0. Only marginal
+  gain past the baseline is paid, and copies split one capped
+  saving instead of multiplying it.
 - Echo, exact clone, alias clone, and second hotkey on one coldkey earn 0.
 - Unearned weight burns to UID 0 instead of inflating the winner.
 - Red finds feed the standing-best screen and regression corpus, so Blue
@@ -56,6 +60,8 @@ opinion, to decide.
 - Anti-gaming report computes live: echo, clones, and Sybil second
   hotkey score 0; self-attack combined is negative.
 - Signed hash-chained receipts, public round log, one-command verifier.
+- Independent rescorer: outsiders re-execute a receipt and publish
+  a hash-sealed attestation (live013 agree, diffs 0).
 
 ## Honest limits
 
@@ -64,7 +70,9 @@ on separate coldkeys. No independent miner has earned yet; swap
 invitations were sent 27 Dec 2026 and replies are awaited. The validator
 runs operator rounds from my PC; continuous unattended rounds are not
 running. Equivalence is adversarially tested and Red-defended, not a
-formal proof. Postgres parity is not measured yet. The escrow contract
+formal proof. Postgres parity is measured once at small seed scale
+(rho 0.822 vs buffer blocks, 0.959 vs time, 30 Dec 2026), not at
+production scale. The escrow contract
 is compiled and undeployed.
 
 ## Ask

@@ -33,8 +33,11 @@
 - Hidden-database generator is schema-agnostic and histogram-
   weighted; cross-column/function/OR CHECKs are best effort,
   row_count capped 800/table, FK cycles best effort in DDL order.
-- Postgres cost parity is not yet measured (docs/WAREHOUSE_PARITY.md);
-  no warehouse correlation is claimed. Escrow compiled solc 0.8.24
+- Postgres cost parity measured once, 30 Dec 2026, small seed:
+  rho 0.822 vs buffer blocks, 0.959 vs execution time
+  (docs/WAREHOUSE_PARITY.md). Production scale, real indexes and
+  Snowflake/BigQuery remain unmeasured; no warehouse cost
+  guarantee is claimed. Escrow compiled solc 0.8.24
   clean but undeployed, precompile ABIs to confirm. Proof explorer
   https://samerows.pages.dev shows captured chain proof plus a
   realtime judge test (dry-run weights, no chain write) backed by
