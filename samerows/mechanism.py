@@ -84,11 +84,15 @@ HOLDBACK_CAP = 0.5
 # bond has opportunity value the attacker forfeits. Pre-round only,
 # so a first earning round withholds exactly as before.
 HOLDBACK_RELEASE_FRACTION = 0.25
-# Cosmetic-variant sharing: rewrites whose logical work is within
-# this relative band of each other split at most the best saving in
-# the band, so +0 / ELSE NULL clones under separate coldkeys cannot
-# multiply the round's Blue reward.
-NEAR_EQUAL_WORK_BAND = 0.02
+# Common-saving sharing: one task has one saving to pay for. All
+# unbroken earning rewrites split at most the best provisional
+# saving, in proportion to their own provisional. A work band had a
+# cliff: a copy padded to 2.1% extra work escaped the old 2% band
+# and earned in full under a second coldkey, so three padded copies
+# filled the Blue pool. Paying the common saving once removes the
+# cliff at every padding level; a genuinely distinct rewrite still
+# earns a share, and a solo rewrite is unchanged.
+COMMON_SAVING_CAP = "best_unbroken_provisional"
 # Bounty payable per unit of slash actually collected (0.4R / 0.5R).
 BOUNTY_PER_COLLECTED_SLASH = BOUNTY_FACTOR / SLASH_FACTOR
 
@@ -116,7 +120,7 @@ def mechanism_config() -> dict:
         "holdback_fraction": HOLDBACK_FRACTION,
         "holdback_cap": HOLDBACK_CAP,
         "holdback_release_fraction": HOLDBACK_RELEASE_FRACTION,
-        "near_equal_work_band": NEAR_EQUAL_WORK_BAND,
+        "common_saving_cap": COMMON_SAVING_CAP,
         "bounty_per_collected_slash": BOUNTY_PER_COLLECTED_SLASH,
         "duckdb_pinned": pinned_duckdb_version(),
         "duckdb_installed": duckdb_version(),
@@ -396,10 +400,10 @@ def score_round(
         result.receipts.append(receipt)
 
     # Cosmetic-variant sharing runs AFTER Red breaks are known
-    # (below): clustering first let a broken near-equal neighbour
+    # (below): sharing first let a broken near-equal neighbour
     # halve a surviving honest Blue's reward and its own slash.
-    # Broken Blues keep pre-cluster provisional as break stake;
-    # only unbroken Blues share a near-equal band.
+    # Broken Blues keep pre-sharing provisional as break stake;
+    # only unbroken Blues share the common saving.
     broken: set[int] = set()
     broken_stake: dict[int, float] = {}
     bounty_events: list[dict] = []  # {red_uid, target_uid, nominal, receipt}
@@ -447,7 +451,7 @@ def score_round(
             elif red.coldkey:
                 earning_coldkeys[red.coldkey] = red.uid
             receipt["target_uid"] = target.uid
-            # Nominal bounty is computed after survivor clustering
+            # Nominal bounty is computed after survivor sharing
             # below, when total Blue provisional is final.
             bounty_events.append({"red_uid": red.uid,
                                   "target_uid": target.uid,
@@ -456,44 +460,38 @@ def score_round(
                                   "receipt": receipt})
         result.receipts.append(receipt)
 
-    # Cosmetic-variant sharing over UNBROKEN Blues only: canonical
-    # dedup collapses exact clones, but +0 / ELSE NULL variants hash
-    # differently and each earned in full under separate coldkeys.
-    # Near-equal-work survivors split at most the best saving in
-    # their band. A broken neighbour is excluded, so it cannot
-    # dilute a survivor; its stake/slash stay at pre-cluster
-    # provisional (peer audit issue #1, finding 1).
-    earning = sorted((uid for uid, p in provisional.items()
-                      if p > 0 and uid not in broken),
-                     key=lambda u: blue_work.get(u, 0))
-    clusters: list[list[int]] = []
-    for uid in earning:
-        work = blue_work.get(uid, 0)
-        if clusters:
-            anchor = blue_work.get(clusters[-1][0], 0)
-            if anchor and abs(work - anchor) <= NEAR_EQUAL_WORK_BAND * anchor:
-                clusters[-1].append(uid)
-                continue
-        clusters.append([uid])
-    for cluster in clusters:
-        if len(cluster) < 2:
-            continue
-        total = sum(provisional[u] for u in cluster)
-        cap = max(provisional[u] for u in cluster)
+    # Common-saving sharing over UNBROKEN Blues only: canonical
+    # dedup collapses exact clones, but cosmetic variants and
+    # work-padded copies hash differently and each earned in full
+    # under separate coldkeys once padding escaped the old 2%
+    # near-equal-work band. Every survivor is claiming the same
+    # task saving, so survivors split at most the best provisional
+    # saving, proportional to their own provisional: the larger
+    # (worse-work) answer is treated as claiming common saving,
+    # not new saving. A distinct honest rewrite still earns a
+    # share and the best rewrite keeps the largest share. A broken
+    # neighbour is excluded, so it cannot dilute a survivor; its
+    # stake/slash stay at pre-sharing provisional (peer audit
+    # issue #1, finding 1).
+    earning = [uid for uid, p in provisional.items()
+               if p > 0 and uid not in broken]
+    if len(earning) >= 2:
+        total = sum(provisional[u] for u in earning)
+        cap = max(provisional[u] for u in earning)
         if total > cap > 0:
             scale = cap / total
-            for uid in cluster:
+            for uid in earning:
                 provisional[uid] *= scale
             for receipt in result.receipts:
                 if receipt.get("role") == "blue" \
-                        and receipt.get("uid") in cluster \
+                        and receipt.get("uid") in earning \
                         and "provisional_reward" in receipt:
                     receipt["provisional_reward"] = provisional[
                         receipt["uid"]]
-                    receipt["near_equal_work_share"] = scale
+                    receipt["common_saving_share"] = scale
 
     # Nominal bounties now that provisional is final: survivors at
-    # cluster-shared values, broken Blues at pre-cluster stake.
+    # common-saving-shared values, broken Blues at pre-sharing stake.
     total_blue = sum(provisional.values())
     for event in bounty_events:
         bounty = 0.0 if event["capped"] else scaled_red_bounty(

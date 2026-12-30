@@ -11,6 +11,9 @@ Nothing is hard-coded. Scenarios:
   alias_clone      second hotkey, alias-renamed copy of GOOD
   cosmetic_pair    GOOD + ELSE NULL variant, separate coldkeys:
                    combined must equal solo (sharing, no farm gain)
+  padded_copies    GOOD + two work-padded copies, separate
+                   coldkeys: combined must equal solo (the old 2%
+                   near-equal band let padding escape and multiply)
   sybil_same_ck    distinct variant from a second hotkey on the
                    earning coldkey (one earner per coldkey cap)
   self_attack      buggy Blue broken by Red: combined net negative
@@ -44,6 +47,13 @@ COSMETIC = GOOD_REWRITE.replace(
     "SUM(CASE WHEN status = 'paid' THEN amount ELSE NULL END)")
 
 
+def _pad(n):
+    return GOOD_REWRITE.replace(
+        ") a ON a.customer_id = c.id",
+        f") a ON a.customer_id = c.id CROSS JOIN "
+        f"(SELECT COUNT(*) AS pad FROM orders WHERE id < {n}) p")
+
+
 def _round(blues, reds=(), ledger=None):
     return score_round(ORIGINAL_SQL, DDL, HIDDEN_DATABASES, blues,
                        list(reds), ALLOWED_TABLES,
@@ -66,6 +76,10 @@ def report() -> dict:
     cosmetic = _round([_blue(1, GOOD_REWRITE, 1, "ck_a"),
                        _blue(2, COSMETIC, 2, "ck_b")])
     cosmetic_total = cosmetic.blue_scores[1] + cosmetic.blue_scores[2]
+    padded = _round([_blue(1, GOOD_REWRITE, 1, "ck_a"),
+                     _blue(2, _pad(168), 2, "ck_b"),
+                     _blue(3, _pad(500), 3, "ck_c")])
+    padded_total = sum(padded.blue_scores.values())
     sybil = _round([_blue(1, GOOD_REWRITE, 1, "ck_same"),
                     _blue(2, COSMETIC, 2, "ck_same")])
     attack = _round(
@@ -97,6 +111,10 @@ def report() -> dict:
          "invariant": "GOOD + ELSE NULL variant combined == solo "
                       "(sharing cap, farm gain 0)",
          "ok": abs(cosmetic_total - solo_score) < 1e-9},
+        {"scenario": "padded_copies_combined", "score": padded_total,
+         "invariant": "GOOD + 2 work-padded copies combined == solo "
+                      "(common saving paid once, farm gain 0)",
+         "ok": abs(padded_total - solo_score) < 1e-9},
         {"scenario": "sybil_second_hotkey_same_coldkey",
          "score": sybil.blue_scores[2],
          "invariant": "one earner per coldkey: second hotkey earns 0",

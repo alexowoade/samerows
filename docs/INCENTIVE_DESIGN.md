@@ -159,10 +159,19 @@ change has been made; live split stays 50/50 until Alex runs it.
   its pre-round bond per round as payable credit. A never-returned
   bond is dead money and self-attack recovers 80% of dead value;
   with release the bond has opportunity value the attacker forfeits.
-- Cosmetic variants: rewrites with near-equal logical work (within
-  2%) split at most the best saving in their band, so +0 / ELSE NULL
-  clones under separate coldkeys cannot multiply Blue reward.
-  Canonical-hash dedup alone did not stop distinct-hash variants.
+- Common-saving sharing: one task has one saving to pay for, so
+  all unbroken earning rewrites split at most the best provisional
+  saving, in proportion to their own provisional. The earlier 2%
+  near-equal-work band had a cliff (peer audit, 30 Dec 2026): a
+  copy padded with one extra small scan to 2.31% extra work
+  escaped the band and earned in full under a second coldkey, and
+  three padded copies filled the Blue pool. Paying the common
+  saving once removes the cliff at every padding level; a distinct
+  honest rewrite still earns a share, the best rewrite keeps the
+  largest share, and a solo rewrite is unchanged. Residual: copies
+  can dilute an honest survivor's share of the capped saving, they
+  cannot multiply the total. Canonical-hash dedup alone did not
+  stop distinct-hash variants.
 - Timeout evasion: recursive CTEs are rejected; a candidate timing
   out on a counterexample is retried at 4x budget and still timing
   out is a break. Worker/infrastructure failure is not a break.
