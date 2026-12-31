@@ -130,7 +130,13 @@ round while the slash is never paid. Bounty payable is therefore
 capped at 0.8 x slash actually collected from the target coldkey's
 holdback bond (half of adjusted Blue earnings withheld, cap 0.5,
 seized first on a break); any remainder is escrowed and released
-only as the target repays slash debt from later earnings. Fresh
+only as the target repays slash debt from later earnings. Repayment
+funding is reserved on the escrow entry itself (funded_amount,
+oldest first) even when the earning Red coldkey owns no known UID
+that round, and auto-releases at that coldkey's current UID when it
+owns one again, so a target that fully repays while the earner is
+absent does not strand the bounty; it is never paid to a reassigned
+UID's new owner. Fresh
 Blue self-farming collects zero at 50/50 or 80/20, whoever owns the
 keys. Cost: breaking a bondless fresh Blue pays Red nothing now. Recommended
 owner action, pending Alex running it on his terminal: move the split

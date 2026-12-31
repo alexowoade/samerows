@@ -31,10 +31,12 @@ When a Blue is broken the slash is collected first by seizing that
 bond; bounty payable now is capped at BOUNTY_PER_COLLECTED_SLASH
 (0.8 = 0.4/0.5) x slash actually collected, and any remainder is
 escrowed in the ledger, released only as the target coldkey repays
-slash debt from later earnings. A fresh Blue fed to a second Red
-coldkey pays the attacker exactly zero. One earning hotkey per
-coldkey is enforced here, with coldkeys supplied from metagraph
-state, never self-reported.
+slash debt from later earnings; repayment funding is reserved on the
+escrow entry even if the earning Red coldkey owns no known UID that
+round, and auto-releases when that coldkey owns a UID again. A fresh
+Blue fed to a second Red coldkey pays the attacker exactly zero.
+One earning hotkey per coldkey is enforced here, with coldkeys
+supplied from metagraph state, never self-reported.
 """
 from __future__ import annotations
 
@@ -100,6 +102,14 @@ HOLDBACK_RELEASE_FRACTION = 0.25
 # outrank a fresh honest best rewrite through burn-in alone; the
 # winner still keeps its own burn-in-scaled provisional.
 BLUE_PAYOUT = "winner_take_all_best_unbroken"
+# Escrow release: repayment budget is reserved on the pending entry
+# (funded_amount, oldest first) even when the earning Red coldkey
+# owns no known UID that round, and a funded entry auto-releases in
+# the first later round where that coldkey owns a UID again. Without
+# the reserve, a target that fully repaid while the earner was absent
+# stranded the escrow forever: no debt remained, so no later
+# repayment could ever trigger release (ClearNet retest edge).
+ESCROW_RELEASE = "funded_reserve_auto_release_on_owner_return"
 # Bounty payable per unit of slash actually collected (0.4R / 0.5R).
 BOUNTY_PER_COLLECTED_SLASH = BOUNTY_FACTOR / SLASH_FACTOR
 
@@ -128,6 +138,7 @@ def mechanism_config() -> dict:
         "holdback_cap": HOLDBACK_CAP,
         "holdback_release_fraction": HOLDBACK_RELEASE_FRACTION,
         "blue_payout": BLUE_PAYOUT,
+        "escrow_release": ESCROW_RELEASE,
         "bounty_per_collected_slash": BOUNTY_PER_COLLECTED_SLASH,
         "duckdb_pinned": pinned_duckdb_version(),
         "duckdb_installed": duckdb_version(),
@@ -356,7 +367,10 @@ def score_round(
     bounties are released only to a UID currently owned by the
     coldkey that earned them; when that coldkey's current UID is
     unknown (absent Red, no map entry) the escrow stays pending
-    instead of crediting whoever now holds the old UID.
+    instead of crediting whoever now holds the old UID, with any
+    repayment funding reserved on the entry (funded_amount) so it
+    auto-releases when the earner owns a UID again, even if the
+    target's debt is already fully repaid by then.
     """
     if not task_id:
         task_id = hashlib.sha256(
@@ -669,13 +683,40 @@ def score_round(
                   if ck == escrow_ck]
         return min(owners) if owners else None
 
+    def credit_releases(released: list[dict]) -> list[tuple]:
+        """Settle released escrow against each earner's own debt.
+
+        Returns [(red_key, repaid)] for debt repaid by the credit:
+        that repayment is itself real collection and can fund or
+        release further escrow on that key. Payee was resolved
+        before removal from escrow: the UID currently owned by the
+        earning coldkey. Unknown/reassigned-away escrows stay
+        pending in the ledger, never credited to a new UID owner
+        and never silently destroyed (issue #1, finding 2).
+        """
+        repayments = []
+        for rel in released:
+            payee_uid = rel["payee_uid"]
+            red_key = rel["red_key"]
+            debt_before = active_ledger.debt.get(red_key, 0.0)
+            adjusted = active_ledger.apply(
+                {red_key: rel["amount"]})[red_key]
+            released_credits[payee_uid] = (
+                released_credits.get(payee_uid, 0.0) + adjusted)
+            repaid_here = debt_before - active_ledger.debt.get(
+                red_key, 0.0)
+            if repaid_here > 0:
+                repayments.append((red_key, repaid_here))
+        return repayments
+
     def release_against_repayment(target_key: str, repaid: float):
         """Escrowed bounties on target_key, funded by real repayment.
 
-        Released amounts settle against the Red coldkey's own debt
-        first; any repayment that causes is itself real collection
-        and can release further escrow (bounded loop, amounts shrink
-        by BOUNTY_PER_COLLECTED_SLASH each hop).
+        Repayment budget is reserved oldest first on the entries
+        themselves, so funding survives rounds where the earner
+        owns no known UID; known earners are paid their funded
+        part now. Chained repayments shrink by
+        BOUNTY_PER_COLLECTED_SLASH each hop (bounded loop).
         """
         queue = [(target_key, repaid)]
         for _ in range(16):
@@ -684,25 +725,28 @@ def score_round(
             key, amount = queue.pop(0)
             if amount <= 0:
                 continue
-            for rel in active_ledger.release_bounties(
+            queue.extend(credit_releases(
+                active_ledger.release_bounties(
                     key, amount, BOUNTY_PER_COLLECTED_SLASH,
-                    resolve_payee=_escrow_payee):
-                # Payee was resolved before removal from escrow:
-                # the UID currently owned by the earning coldkey.
-                # Unknown/reassigned-away escrows stay pending in
-                # the ledger, never credited to a new UID owner
-                # and never silently destroyed (issue #1, finding 2).
-                payee_uid = rel["payee_uid"]
-                red_key = rel["red_key"]
-                debt_before = active_ledger.debt.get(red_key, 0.0)
-                adjusted = active_ledger.apply(
-                    {red_key: rel["amount"]})[red_key]
-                released_credits[payee_uid] = (
-                    released_credits.get(payee_uid, 0.0) + adjusted)
-                repaid_here = debt_before - active_ledger.debt.get(
-                    red_key, 0.0)
-                if repaid_here > 0:
-                    queue.append((red_key, repaid_here))
+                    resolve_payee=_escrow_payee)))
+
+    def release_funded_escrow():
+        """Auto-release escrow funded by earlier repayments.
+
+        Runs every round after settlement: an earner who was
+        absent when the target repaid (debt now possibly zero, so
+        no repayment will ever trigger release again) is paid the
+        reserved funded_amount in the first round their coldkey
+        owns a known UID again, at that UID, with no new repayment
+        required. Still-unknown earners stay pending, funded.
+        """
+        for _ in range(16):
+            released = active_ledger.release_funded_bounties(
+                resolve_payee=_escrow_payee)
+            if not released:
+                break
+            for key, repaid in credit_releases(released):
+                release_against_repayment(key, repaid)
 
     def settle_positive(scores: dict[int, float],
                         subs: list, withhold: bool = False
@@ -763,6 +807,9 @@ def score_round(
             "role": "holdback_release", "uid": blue.uid,
             "released": released, "credited": credit})
     result.adjusted_red = settle_positive(payable_scores, reds)
+    # Funded escrow from earlier rounds auto-releases to earners
+    # who own a known UID again, even with no repayment this round.
+    release_funded_escrow()
     for uid, credit in released_credits.items():
         result.adjusted_red[uid] = (
             result.adjusted_red.get(uid, 0.0) + credit)

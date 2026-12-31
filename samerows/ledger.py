@@ -16,7 +16,12 @@ collected by seizing that bond, and the Red bounty payable now is
 capped at BOUNTY_PER_COLLECTED_SLASH x slash actually collected. Any
 unfunded bounty remainder stays in pending_bounties escrow and is
 released only as the target coldkey actually repays slash debt from
-later earnings. An attacker feeding a fresh Blue coldkey to a second
+later earnings. Repayment funding is reserved on the escrow entry
+itself (funded_amount, oldest first) even when the earning Red
+coldkey currently owns no known UID, so the funded part auto-releases
+in a later round when that coldkey owns a UID again, without needing
+another repayment; it is never paid to a reassigned UID's new owner.
+An attacker feeding a fresh Blue coldkey to a second
 Red coldkey therefore collects nothing: no bond, no repayment, no
 bounty. Honest Red against an established Blue is paid from the
 seized bond, or later from real repayments.
@@ -38,8 +43,13 @@ class RewardDebtLedger:
     audit: list[dict] = field(default_factory=list)
     # Withheld Blue earnings per key, seizable to collect a slash.
     holdback: dict = field(default_factory=dict)
-    # Escrowed bounty remainders: {red_key, red_uid, target_key,
-    # amount} released only against actual slash-debt repayment.
+    # Escrowed bounty remainders: {red_key, red_uid, red_coldkey,
+    # target_key, amount, funded_amount} released only against
+    # actual slash-debt repayment. funded_amount is repayment budget
+    # already allocated to the entry but not yet paid because the
+    # earning coldkey owned no known UID; it persists with the entry
+    # so the money is neither lost nor double-counted. Legacy
+    # entries without the field are unfunded (0).
     pending_bounties: list[dict] = field(default_factory=list)
 
     def apply(self, scores: dict) -> dict:
@@ -140,47 +150,97 @@ class RewardDebtLedger:
             self.pending_bounties.append({
                 "red_key": str(red_key), "red_uid": int(red_uid),
                 "red_coldkey": str(red_coldkey or ""),
-                "target_key": str(target_key), "amount": float(amount)})
+                "target_key": str(target_key), "amount": float(amount),
+                "funded_amount": 0.0})
+
+    @staticmethod
+    def _funded(entry: dict) -> float:
+        """Repayment budget already reserved on an entry, clamped."""
+        return min(max(0.0, float(entry.get("funded_amount") or 0.0)),
+                   max(0.0, float(entry["amount"])))
+
+    def _release(self, target_key, budget: float,
+                 resolve_payee) -> list[dict]:
+        """Pay funded escrow; allocate budget oldest first.
+
+        target_key None sweeps every target (funded auto-release).
+        New budget is reserved on entries in order whether or not
+        the payee is currently known: an unknown earner keeps its
+        place in the queue and its funded_amount, instead of the
+        budget being discarded (stranding the escrow once the debt
+        is fully repaid) or jumping to a later entry. An entry is
+        paid only when resolve_payee names a UID, and only its
+        funded part; the unfunded remainder stays pending with
+        funded_amount reset to 0, so reserved budget is spent
+        exactly once.
+        """
+        released = []
+        still_pending = []
+        for entry in self.pending_bounties:
+            if target_key is not None and \
+                    str(entry["target_key"]) != str(target_key):
+                still_pending.append(entry)
+                continue
+            amount = float(entry["amount"])
+            funded = self._funded(entry)
+            if budget > 0 and funded < amount:
+                allocation = min(amount - funded, budget)
+                budget -= allocation
+                funded += allocation
+            if funded <= 1e-12:
+                still_pending.append({**entry, "funded_amount": 0.0})
+                continue
+            payee_uid = (resolve_payee(entry) if resolve_payee
+                         else entry["red_uid"])
+            if payee_uid is None:
+                # Funded but earner owns no known UID: stay pending
+                # with the reservation intact, never paid to the
+                # reassigned UID's new owner, never destroyed.
+                still_pending.append({**entry,
+                                      "funded_amount": funded})
+                continue
+            released.append({"red_key": entry["red_key"],
+                             "red_uid": entry["red_uid"],
+                             "payee_uid": int(payee_uid),
+                             "red_coldkey": entry.get("red_coldkey", ""),
+                             "amount": funded})
+            if amount - funded > 1e-12:
+                still_pending.append({**entry,
+                                      "amount": amount - funded,
+                                      "funded_amount": 0.0})
+        self.pending_bounties = still_pending
+        return released
 
     def release_bounties(self, target_key, slash_repaid: float,
                          per_collected: float,
                          resolve_payee=None) -> list[dict]:
         """Release escrowed bounties against actual slash repayment.
 
-        Total released across all pending bounties on this target is
-        capped at per_collected x slash_repaid, oldest first. Returns
-        [{red_key, red_uid, payee_uid, amount}] actually released.
-
-        resolve_payee(entry) -> uid | None is consulted BEFORE an
-        entry leaves escrow: None keeps the entry pending in full
-        and consumes no budget, so an escrow whose earning coldkey
-        currently owns no known UID is neither paid to a reassigned
-        UID's new owner nor destroyed.
+        New funding across all pending bounties on this target is
+        capped at per_collected x slash_repaid, oldest first, on
+        top of any funded_amount reserved by earlier repayments.
+        Returns [{red_key, red_uid, payee_uid, amount}] actually
+        released. resolve_payee(entry) -> uid | None is consulted
+        BEFORE an entry leaves escrow: None keeps the entry pending
+        with its funded_amount reserved, so an escrow whose earning
+        coldkey currently owns no known UID is neither paid to a
+        reassigned UID's new owner nor destroyed, and the repayment
+        that funded it is not forgotten.
         """
         budget = per_collected * max(0.0, slash_repaid)
-        released = []
-        still_pending = []
-        for entry in self.pending_bounties:
-            if str(entry["target_key"]) != str(target_key) or budget <= 0:
-                still_pending.append(entry)
-                continue
-            payee_uid = (resolve_payee(entry) if resolve_payee
-                         else entry["red_uid"])
-            if payee_uid is None:
-                still_pending.append(entry)
-                continue
-            pay = min(entry["amount"], budget)
-            budget -= pay
-            released.append({"red_key": entry["red_key"],
-                             "red_uid": entry["red_uid"],
-                             "payee_uid": int(payee_uid),
-                             "red_coldkey": entry.get("red_coldkey", ""),
-                             "amount": pay})
-            if entry["amount"] - pay > 1e-12:
-                still_pending.append({**entry,
-                                      "amount": entry["amount"] - pay})
-        self.pending_bounties = still_pending
-        return released
+        return self._release(target_key, budget, resolve_payee)
+
+    def release_funded_bounties(self, resolve_payee=None) -> list[dict]:
+        """Auto-release already-funded escrow, no new repayment needed.
+
+        Pays each entry's funded_amount (reserved by an earlier
+        real repayment) once resolve_payee can name a UID owned by
+        the earning coldkey. Entries whose earner is still unknown
+        stay pending with the reservation intact. This is what
+        unsticks an escrow whose target fully repaid while the old
+        Red owner was absent and who reappears in a later round.
+        """
+        return self._release(None, 0.0, resolve_payee)
 
     @staticmethod
     def capped_weights(adjusted: dict[int, float],

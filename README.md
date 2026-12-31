@@ -16,8 +16,11 @@ from slash actually collected:
 Blue earnings fund a per-coldkey holdback bond, the slash seizes that
 bond first, bounty payable is capped at 0.8 x slash collected, and any
 remainder is escrowed until the target coldkey repays slash debt from
-later earnings. Attacking your own rewrite through a second coldkey
-therefore collects nothing from a fresh Blue.
+later earnings; repayment funding is reserved on the escrow entry
+even if the earning Red coldkey is absent that round, and
+auto-releases when that coldkey owns a UID again. Attacking your own
+rewrite through a second coldkey therefore collects nothing from a
+fresh Blue.
 
 ## Baseline earns nothing
 
