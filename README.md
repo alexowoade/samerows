@@ -73,13 +73,13 @@ run separately from the operator PC. Verify in one command:
 | One-command verification | `python scripts/verify_live_testnet.py --require-applied --require-axons` |
 | Demo video | https://youtu.be/3XEG3J5kckY (Checkpoint 2; final video still to record) |
 | Pitch / GTM / video | docs/PITCH.md, docs/GTM.md, docs/VIDEO_SCRIPT.md, docs/GTM_AND_MAINNET.md |
-| Independent miner | Not yet: swap invitations sent 27 Dec 2026, protocol in docs/INDEPENDENT_MINER_TRIAL.md |
+| Independent miner | Two staged reciprocal swaps proven 30 Dec 2026: Quench builder Red UID 3 (live014) and Temp3st (@0xTemp3st) Blue UID 4 (live015, weight 0.0271); protocol in docs/INDEPENDENT_MINER_TRIAL.md |
 
 ## Status and limitations (27 Dec 2026)
 
 | Item | Status |
 |---|---|
-| Miners | Operator-run only (UID 1 Blue, UID 2 Red, separate coldkeys); no independent miner yet |
+| Miners | Operator UID 1 Blue / UID 2 Red, plus independent staged-swap miners Quench builder Red UID 3 and Temp3st Blue UID 4 (30 Dec 2026) |
 | Validator | Operator-run rounds from PC; continuous unattended rounds not running |
 | Public endpoints | Miners + judge API on EC2 since 27 Dec 2026, validator auth on, no wallet keys on EC2 |
 | Customers / billing | None / off. No revenue, no pilots claimed |
@@ -87,6 +87,23 @@ run separately from the operator PC. Verify in one command:
 | Equivalence | Adversarially tested + Red-defended, not a formal proof |
 | Judge test | Live mechanism, dry-run weights, no chain write per click |
 | Postgres parity | Measured 30 Dec 2026, one small-seed run: rho 0.822 vs buffer blocks, 0.959 vs time (docs/WAREHOUSE_PARITY.md) |
+
+## Independent miners (staged reciprocal swaps, 30 Dec 2026)
+
+Both rounds below were arranged swaps with fellow hackathon
+participants, labelled staged. They prove independent operators can
+register, serve, and earn weight on NetUID 746. They are not
+organic demand, customers, or a pilot.
+
+- UID 3, Quench builder (fellow hackathon participant who runs
+  the Quench subnet, NetUID 692), Red round live014: broke a
+  planted buggy Blue from a separate server and earned mechid 1
+  weight 0.00467. Extrinsics 8775995-0011 / 8775998-0007.
+- UID 4, Temp3st (@0xTemp3st, fellow hackathon participant who
+  runs the GlassBox subnet, NetUID 768), Blue round live015:
+  correct rewrite on rotated task seed 7, mechid 0 weight
+  0.0271. Extrinsic 8776914-0006. Receipt:
+  receipts/round_live015.json.
 
 ## Anti-gaming, quantified (computed live, DuckDB 2.0.1)
 

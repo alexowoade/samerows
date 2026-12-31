@@ -322,3 +322,36 @@ number sets are never mixed, and receipts record version and pin.
   echo/clone/alias-clone/sybil-second-hotkey all exactly 0,
   cosmetic pair combined == solo 0.401534, self-attack combined
   -0.040153, fresh-Blue bounty payable now 0.
+
+## Independent miners, staged reciprocal swaps (30 Dec 2026)
+
+Labelled staged: both rounds were arranged swaps with fellow
+hackathon participants. Independent operators, separate servers
+and coldkeys, real testnet weight. Not organic demand, not
+customers, not a pilot.
+
+- live014, Red: UID 3, Quench builder (runs the Quench subnet,
+  NetUID 692). Ran a Red miner on a separate server, broke a
+  planted buggy Blue, earned mechid 1 weight 0.00467 with the
+  bounty escrowed. Extrinsics 8775995-0011 / 8775998-0007.
+  Receipt committed at 2c909af. The planted bug is stated
+  plainly: this proves an independent Red can break and earn,
+  not that an organic Blue was caught.
+- live015, Blue: UID 4, Temp3st (@0xTemp3st, runs the GlassBox
+  subnet, NetUID 768). Registered and serving on NetUID 746
+  (register extrinsic 8776601-0007, ServeAxon 8776632-0007),
+  submitted a correct rewrite on rotated task seed 7
+  (ecommerce_storefront), valid, logical work 6650 against
+  baseline 14540, provisional 0.0543, mechid 0 weight 0.0271
+  after burn-in and holdback. Extrinsic 8776914-0006.
+  Receipt: receipts/round_live015.json, committed at 46ccc6b.
+  Setup notes from Temp3st: trial rehearsal passed first try
+  (Debian 13, Python 3.12, DuckDB 2.0.1); the stock Blue search
+  first timed out past the 30s commit limit on his host, and
+  his faster wrapper returning byte-identical rewrites brought
+  a signed commit to about 2s before the live round.
+- Reciprocal side: the operator ran one GlassBox miner round
+  in return (UID 6 on NetUID 768, score 0.1502, weights
+  extrinsic 8776554-0008), credited on the GlassBox side.
+  Quench reciprocal audit findings were exchanged and fixed;
+  no Quench miner round is claimed.
