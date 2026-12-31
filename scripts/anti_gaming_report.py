@@ -109,11 +109,11 @@ def report() -> dict:
          "ok": alias.blue_scores[2] == 0.0},
         {"scenario": "cosmetic_pair_combined", "score": cosmetic_total,
          "invariant": "GOOD + ELSE NULL variant combined == solo "
-                      "(sharing cap, farm gain 0)",
+                      "(winner-take-all, farm gain 0)",
          "ok": abs(cosmetic_total - solo_score) < 1e-9},
         {"scenario": "padded_copies_combined", "score": padded_total,
          "invariant": "GOOD + 2 work-padded copies combined == solo "
-                      "(common saving paid once, farm gain 0)",
+                      "(winner-take-all, copies earn 0)",
          "ok": abs(padded_total - solo_score) < 1e-9},
         {"scenario": "sybil_second_hotkey_same_coldkey",
          "score": sybil.blue_scores[2],

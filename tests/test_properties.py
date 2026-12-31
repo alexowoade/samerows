@@ -236,14 +236,18 @@ def test_self_attack_negative_at_50_50_for_every_crowding(reward, total_blue):
     min_size=1, max_size=8))
 @SMALL
 def test_crowded_settlement_bounty_still_loses(qualities):
-    # Distinct digests/coldkeys: every Blue earns, S_B is their total.
+    # Distinct digests/coldkeys, winner-take-all: only the best
+    # quality earns (earliest commit on a tie), so crowding cannot
+    # dilute the winner and S_B is the winner alone, never the sum.
     entries = [{"uid": i + 1, "quality": q, "digest": f"d{i}",
                 "commit_order": i, "coldkey": f"ck{i}"}
                for i, q in enumerate(qualities)]
     weights = settle_provisional(entries)
-    total_blue = sum(qualities)
+    total_blue = max(qualities)
     assert math.isclose(sum(weights.values()),
                         total_blue / max(1.0, total_blue))
+    earners = [uid for uid, w in weights.items() if w > 0]
+    assert len(earners) == 1
     for q in qualities:
         net = 0.5 * scaled_red_bounty(q, total_blue) \
             - 0.5 * SLASH_FACTOR * q / max(1.0, total_blue)

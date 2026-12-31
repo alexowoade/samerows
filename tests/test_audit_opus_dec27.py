@@ -108,7 +108,7 @@ def test_lifetime_self_attack_loses_vs_honest_release():
     assert honest_total > recovered
 
 
-def test_cosmetic_variants_share_best_saving():
+def test_cosmetic_variant_cannot_crowd_out_best_saving():
     variant = GOOD_REWRITE.replace(
         "SUM(CASE WHEN status = 'paid' THEN amount END)",
         "SUM(CASE WHEN status = 'paid' THEN amount ELSE NULL END)")
@@ -122,7 +122,11 @@ def test_cosmetic_variants_share_best_saving():
     solo = _good_round(RewardDebtLedger())
     total = r.blue_scores[1] + r.blue_scores[2]
     assert total == pytest.approx(solo.blue_scores[1], rel=1e-9)
-    assert r.blue_scores[1] == pytest.approx(r.blue_scores[2])
+    # Winner-take-all: equal-work cosmetic variant committed second
+    # earns zero; it cannot dilute the best rewrite's saving.
+    assert r.blue_scores[1] == pytest.approx(solo.blue_scores[1],
+                                             rel=1e-9)
+    assert r.blue_scores[2] == 0.0
 
 
 def test_standing_best_screen_evicts_broken_candidate():

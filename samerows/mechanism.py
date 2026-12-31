@@ -84,15 +84,22 @@ HOLDBACK_CAP = 0.5
 # bond has opportunity value the attacker forfeits. Pre-round only,
 # so a first earning round withholds exactly as before.
 HOLDBACK_RELEASE_FRACTION = 0.25
-# Common-saving sharing: one task has one saving to pay for. All
-# unbroken earning rewrites split at most the best provisional
-# saving, in proportion to their own provisional. A work band had a
-# cliff: a copy padded to 2.1% extra work escaped the old 2% band
-# and earned in full under a second coldkey, so three padded copies
-# filled the Blue pool. Paying the common saving once removes the
-# cliff at every padding level; a genuinely distinct rewrite still
-# earns a share, and a solo rewrite is unchanged.
-COMMON_SAVING_CAP = "best_unbroken_provisional"
+# Winner-take-all Blue payout: one task has one saving to pay for,
+# and only the best unbroken rewrite (lowest logical work, earliest
+# commit on a tie) earns it. Proportional common-saving sharing
+# capped the total but left crowding-out: N padded copies under N
+# coldkeys took most of the capped saving and diluted the honest
+# best rewrite toward zero without ever beating it. Winner-take-all
+# removes dilution at every padding level: a copy earns only by
+# actually beating the best work, in which case it IS the best
+# rewrite. Tradeoff, stated plainly: the second honest rewrite
+# earns 0 that round. A broken neighbour cannot win, so it cannot
+# block or dilute a survivor; its stake/slash stay at pre-payout
+# provisional (peer audit issue #1, finding 1). The winner is picked
+# by logical work, not provisional, so an aged padded copy cannot
+# outrank a fresh honest best rewrite through burn-in alone; the
+# winner still keeps its own burn-in-scaled provisional.
+BLUE_PAYOUT = "winner_take_all_best_unbroken"
 # Bounty payable per unit of slash actually collected (0.4R / 0.5R).
 BOUNTY_PER_COLLECTED_SLASH = BOUNTY_FACTOR / SLASH_FACTOR
 
@@ -120,7 +127,7 @@ def mechanism_config() -> dict:
         "holdback_fraction": HOLDBACK_FRACTION,
         "holdback_cap": HOLDBACK_CAP,
         "holdback_release_fraction": HOLDBACK_RELEASE_FRACTION,
-        "common_saving_cap": COMMON_SAVING_CAP,
+        "blue_payout": BLUE_PAYOUT,
         "bounty_per_collected_slash": BOUNTY_PER_COLLECTED_SLASH,
         "duckdb_pinned": pinned_duckdb_version(),
         "duckdb_installed": duckdb_version(),
@@ -177,13 +184,16 @@ def settle_provisional(entries: list[dict]) -> dict[int, float]:
     """Shared settlement core used by the Assay adapter.
 
     Entries: uid, quality (provisional saving), digest, commit_order,
-    coldkey, history_digests. Earliest commit per digest earns,
+    coldkey, history_digests. Earliest commit per digest is eligible,
     duplicates/replays/empty earn zero, quality below the saving
-    floor earns zero, one earning hotkey per coldkey, weights capped
-    score/max(1,total) with the remainder implicitly burned. This is
-    the same floor/cap/burn logic score_round applies after SQL
-    validation; Assay's abstraction carries no SQL, so the adapter
-    feeds evaluate() quality in as provisional saving.
+    floor earns zero, one earning hotkey per coldkey, then
+    winner-take-all: only the highest-quality eligible entry earns
+    (earliest commit on a tie), every other eligible entry earns
+    zero, so padded copies cannot crowd out the best rewrite. This
+    is the same floor/winner/burn logic score_round applies after
+    SQL validation (there the winner is lowest logical work);
+    Assay's abstraction carries no SQL or work, so the adapter feeds
+    evaluate() quality in as provisional saving and quality ranks.
     """
     scores: dict[int, float] = {}
     seen: set[str] = set()
@@ -204,6 +214,14 @@ def settle_provisional(entries: list[dict]) -> dict[int, float]:
         if coldkey:
             earning_coldkeys[coldkey] = uid
         scores[uid] = quality
+    # Winner-take-all over eligible entries: highest quality wins,
+    # earliest commit breaks a tie (entries were visited in commit
+    # order, and dict preserves it). Losers earn exactly zero.
+    eligible = [uid for uid, s in scores.items() if s > 0]
+    if eligible:
+        winner = max(eligible, key=lambda u: scores[u])
+        scores = {uid: (s if uid == winner else 0.0)
+                  for uid, s in scores.items()}
     # Same cap as RewardDebtLedger.capped_weights, but Assay UIDs can
     # include 0, so no burn-UID entry is injected here; the unallocated
     # remainder is simply not assigned to any miner.
@@ -399,11 +417,10 @@ def score_round(
         receipt["provisional_reward"] = saving
         result.receipts.append(receipt)
 
-    # Cosmetic-variant sharing runs AFTER Red breaks are known
-    # (below): sharing first let a broken near-equal neighbour
-    # halve a surviving honest Blue's reward and its own slash.
-    # Broken Blues keep pre-sharing provisional as break stake;
-    # only unbroken Blues share the common saving.
+    # Winner selection runs AFTER Red breaks are known (below):
+    # picking first would let a broken best rewrite block every
+    # survivor. Broken Blues keep pre-payout provisional as break
+    # stake; only unbroken Blues can win.
     broken: set[int] = set()
     broken_stake: dict[int, float] = {}
     bounty_events: list[dict] = []  # {red_uid, target_uid, nominal, receipt}
@@ -451,7 +468,7 @@ def score_round(
             elif red.coldkey:
                 earning_coldkeys[red.coldkey] = red.uid
             receipt["target_uid"] = target.uid
-            # Nominal bounty is computed after survivor sharing
+            # Nominal bounty is computed after winner selection
             # below, when total Blue provisional is final.
             bounty_events.append({"red_uid": red.uid,
                                   "target_uid": target.uid,
@@ -460,38 +477,40 @@ def score_round(
                                   "receipt": receipt})
         result.receipts.append(receipt)
 
-    # Common-saving sharing over UNBROKEN Blues only: canonical
-    # dedup collapses exact clones, but cosmetic variants and
-    # work-padded copies hash differently and each earned in full
-    # under separate coldkeys once padding escaped the old 2%
-    # near-equal-work band. Every survivor is claiming the same
-    # task saving, so survivors split at most the best provisional
-    # saving, proportional to their own provisional: the larger
-    # (worse-work) answer is treated as claiming common saving,
-    # not new saving. A distinct honest rewrite still earns a
-    # share and the best rewrite keeps the largest share. A broken
-    # neighbour is excluded, so it cannot dilute a survivor; its
-    # stake/slash stay at pre-sharing provisional (peer audit
-    # issue #1, finding 1).
+    # Winner-take-all over UNBROKEN Blues only: canonical dedup
+    # collapses exact clones, but cosmetic variants and work-padded
+    # copies hash differently. Proportional sharing capped their
+    # total yet let N copies crowd out the honest best rewrite's
+    # share. Now the lowest-work survivor (earliest commit on a
+    # tie) keeps its full provisional and every other survivor
+    # earns exactly zero: copies cannot dilute, they must beat the
+    # best work to earn. The second honest rewrite also earns zero
+    # that round; that is the stated tradeoff. A broken neighbour
+    # cannot win or dilute; its stake/slash stay at pre-payout
+    # provisional (peer audit issue #1, finding 1).
     earning = [uid for uid, p in provisional.items()
                if p > 0 and uid not in broken]
     if len(earning) >= 2:
-        total = sum(provisional[u] for u in earning)
-        cap = max(provisional[u] for u in earning)
-        if total > cap > 0:
-            scale = cap / total
-            for uid in earning:
-                provisional[uid] *= scale
-            for receipt in result.receipts:
-                if receipt.get("role") == "blue" \
-                        and receipt.get("uid") in earning \
-                        and "provisional_reward" in receipt:
-                    receipt["provisional_reward"] = provisional[
-                        receipt["uid"]]
-                    receipt["common_saving_share"] = scale
+        commit_order = {b.uid: b.commit_order for b in blues}
+        winner = min(earning,
+                     key=lambda u: (blue_work[u], commit_order[u]))
+        for uid in earning:
+            if uid != winner:
+                provisional[uid] = 0.0
+        for receipt in result.receipts:
+            if receipt.get("role") == "blue" \
+                    and receipt.get("uid") in earning \
+                    and "provisional_reward" in receipt:
+                receipt["provisional_reward"] = provisional[
+                    receipt["uid"]]
+                receipt["winner_take_all"] = (
+                    "best_unbroken_rewrite"
+                    if receipt["uid"] == winner
+                    else "not_best_unbroken_rewrite")
 
-    # Nominal bounties now that provisional is final: survivors at
-    # common-saving-shared values, broken Blues at pre-sharing stake.
+    # Nominal bounties now that provisional is final: winner at its
+    # full provisional, other survivors zero, broken Blues at
+    # pre-payout stake.
     total_blue = sum(provisional.values())
     for event in bounty_events:
         bounty = 0.0 if event["capped"] else scaled_red_bounty(

@@ -168,19 +168,22 @@ change has been made; live split stays 50/50 until Alex runs it.
   its pre-round bond per round as payable credit. A never-returned
   bond is dead money and self-attack recovers 80% of dead value;
   with release the bond has opportunity value the attacker forfeits.
-- Common-saving sharing: one task has one saving to pay for, so
-  all unbroken earning rewrites split at most the best provisional
-  saving, in proportion to their own provisional. The earlier 2%
+- Winner-take-all Blue payout: one task has one saving to pay
+  for, and only the best unbroken rewrite (lowest logical work,
+  earliest commit on a tie) earns it. The earlier 2%
   near-equal-work band had a cliff (peer audit, 30 Dec 2026): a
   copy padded with one extra small scan to 2.31% extra work
   escaped the band and earned in full under a second coldkey, and
-  three padded copies filled the Blue pool. Paying the common
-  saving once removes the cliff at every padding level; a distinct
-  honest rewrite still earns a share, the best rewrite keeps the
-  largest share, and a solo rewrite is unchanged. Residual: copies
-  can dilute an honest survivor's share of the capped saving, they
-  cannot multiply the total. Canonical-hash dedup alone did not
-  stop distinct-hash variants.
+  three padded copies filled the Blue pool. Proportional
+  common-saving sharing then capped the total but left
+  crowding-out: N padded copies diluted the honest best rewrite's
+  share toward zero without beating it. Winner-take-all removes
+  dilution at every padding level: a copy earns only by actually
+  beating the best work. Tradeoff, stated plainly: the second
+  honest rewrite earns 0 that round. The winner is picked by
+  logical work, not provisional, so an aged copy cannot outrank a
+  fresh honest best rewrite through burn-in alone. Canonical-hash
+  dedup alone did not stop distinct-hash variants.
 - Timeout evasion: recursive CTEs are rejected; a candidate timing
   out on a counterexample is retried at 4x budget and still timing
   out is a break. Worker/infrastructure failure is not a break.
